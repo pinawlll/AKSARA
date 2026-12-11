@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 9/36 tugas (25%).  
-**Tugas berikutnya:** T10.  
+**Progres implementasi & validasi (termasuk gate):** 10/36 tugas (28%).  
+**Tugas berikutnya:** T11.  
 **Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -52,7 +52,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 ### Fase 3 — Authentication dan authorization
 
 - [x] **T09 — Implementasi login/auth.** Dep: T04–T08. Implementasikan login, JWT TTL, bcrypt, `/auth/me`, validasi dan rate limit. Selesai jika login valid/invalid, expiry dan token invalid teruji.
-- [ ] **T10 — RBAC dan ownership guard.** Dep: T09. Middleware STUDENT/KAPRODI, cek role aktual, helper ownership dan error mapping. Selesai jika tes 401/403 dan isolasi identitas lulus; cek kepemilikan endpoint aktual di T22.
+- [x] **T10 — RBAC dan ownership guard.** Dep: T09. Middleware STUDENT/KAPRODI, cek role aktual, helper ownership dan error mapping. Selesai jika tes 401/403 dan isolasi identitas lulus; cek kepemilikan endpoint aktual di T22.
 - [ ] **T11 — Halaman login dan layout peran.** Dep: T09–T10. Buat auth state memory, router guard, navigasi role, logout, loading/error. Selesai jika uji login dua peran, logout dan refresh sesuai kontrak; tidak menyimpan token di browser storage.
 
 ### Fase 4 — Core features (70% scaffolding + business logic)
@@ -537,6 +537,44 @@ Kendala/risiko:
   - UI login dan penyimpanan token di memory baru dikerjakan T11; RBAC/ownership T10.
   - Test API memakai TEST_DATABASE_URL otomatis saat NODE_ENV=test.
 Tugas berikutnya: T10
+```
+
+### Log 11
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T10
+Status: DONE
+File berubah: server/src/middleware/authorize.ts (baru),
+  server/src/services/ownership.ts (baru),
+  server/tests/integration/rbac.test.ts (baru),
+  server/tests/unit/ownership.test.ts (baru),
+  docs/evidence/T10-rbac.md (baru), README.md, TASKS.md
+Perintah/verifikasi aktual:
+  - npm run typecheck --workspace server
+  - npm run lint
+  - npm test --workspace server
+  - npm run verify
+Hasil aktual (pass/fail):
+  - Typecheck dan lint exit 0.
+  - Test: 6 file, 40/40 PASS.
+  - RBAC: tanpa token 401 UNAUTHORIZED; STUDENT ke endpoint KAPRODI 403
+    FORBIDDEN; role sesuai 200.
+  - Role aktual: token sementara milik pengguna STUDENT ditolak 403, lalu
+    setelah role di DB dinaikkan menjadi KAPRODI token yang sama diterima 200,
+    dan kembali 403 setelah role diturunkan (membuktikan role dibaca dari DB,
+    bukan dari token).
+  - Ownership: mahasiswa hanya boleh mengakses pengajuan sendiri; pengajuan
+    mahasiswa lain -> ApiError 404 NOT_FOUND; Kaprodi diizinkan.
+  - npm run verify: exit 0.
+Bukti: docs/evidence/T10-rbac.md.
+Persetujuan manusia: T10 bukan gate review.
+Kendala/risiko:
+  - Endpoint domain belum ada; helper ownership baru diuji unit dan akan
+    dipakai pada T14-T16. Verifikasi kepemilikan endpoint aktual di T22 (TC02).
+  - Endpoint uji RBAC hanya ada di file test, tidak diekspos produksi.
+Tugas berikutnya: T11
 ```
 
 ## 6. Catatan khusus untuk agent baru

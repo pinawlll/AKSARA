@@ -14,9 +14,10 @@ validasi UI.
 > migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**,
 > migration pengajuan/alokasi dengan constraint kuota pada **T06**, seed data
 > demo (akun fiktif, Dosen A 4/5) pada **T07**, gate review invariant DB pada
-> **T08**, dan API autentikasi login/JWT pada **T09**. Fitur pengajuan, kuota,
-> dan approve **belum ada**; UI login baru dikerjakan pada T11. Jangan menganggap
-> repository ini dapat didemokan sebelum tugas terkait selesai dan diverifikasi.
+> **T08**, dan API autentikasi login/JWT pada **T09** serta RBAC/ownership guard
+> pada **T10**. Fitur pengajuan, kuota, dan approve **belum ada**; UI login baru
+> dikerjakan pada T11. Jangan menganggap repository ini dapat didemokan sebelum
+> tugas terkait selesai dan diverifikasi.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -71,7 +72,7 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run format` | Prettier menulis ulang format |
 | `npm run format:check` | Cek format tanpa mengubah file |
 | `npm run typecheck` | `tsc --noEmit` di setiap workspace (strict) |
-| `npm run test` | Vitest di setiap workspace (33 test integrasi server) |
+| `npm run test` | Vitest di setiap workspace (40 test server) |
 | `npm run verify` | lint + format check + typecheck + test |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 | `npm run db:migrate --workspace server` | Terapkan migration ke database development |
@@ -191,7 +192,8 @@ AKSARA/
     ├── migrations/        # SQL migration terurut (0001 skema dasar, 0002 pengajuan/alokasi)
     ├── tests/             # integration test Vitest (PostgreSQL nyata, berurutan)
     │   ├── helpers/testDatabase.ts
-    │   └── integration/{schema,applications,seed,auth}.test.ts
+    │   ├── integration/{schema,applications,seed,auth,rbac}.test.ts
+    │   └── unit/ownership.test.ts
     ├── vitest.config.ts
     └── src/
         ├── app.ts, index.ts
@@ -206,9 +208,10 @@ AKSARA/
         │   ├── seed.ts        # fixture demo + guard reset test
         │   └── seed-cli.ts    # npm run db:seed / db:reset:test
         ├── errors/ApiError.ts
-        ├── middleware/{errorHandler,authenticate}.ts
+        ├── middleware/{errorHandler,authenticate,authorize}.ts
         ├── models/user.ts
         ├── repositories/userRepository.ts
+        ├── services/ownership.ts
         ├── types/express.d.ts
         └── routes/{index,health,auth}.ts
 ```
@@ -233,7 +236,9 @@ Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
 - Role runtime `aksara_app` tidak memiliki hak DDL; pembuatan schema/tabel dilakukan
   melalui role migrasi pada T05–T06.
 - API autentikasi T09 sudah ada: login bcrypt + JWT HS256 15 menit, `/auth/me`, dan
-  rate limit login. Role dibaca ulang dari database. Belum ada RBAC/ownership guard
-  (T10) maupun UI login (T11). Akun demo fiktif hanya untuk lokal/demo.
+  rate limit login. Role dibaca ulang dari database. RBAC (`requireRole`) dan helper
+  kepemilikan pengajuan (404 untuk data mahasiswa lain) tersedia sejak T10; endpoint
+  domain yang memakainya menyusul T12–T16. UI login belum ada (T11). Akun demo fiktif
+  hanya untuk lokal/demo.
 - Belum ada hasil pengujian integritas kuota/concurrency; klaim tersebut hanya boleh
   dibuat setelah T25–T30 dengan PostgreSQL nyata dan bukti di `docs/evidence/`.
