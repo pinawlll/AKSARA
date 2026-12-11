@@ -15,6 +15,11 @@ const envSchema = z.object({
   TEST_DATABASE_URL: z.string().url(),
   TEST_DATABASE_URL_MIGRATION: z.string().url(),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  // Secret harus acak kuat (>= 32 karakter); jangan pernah mencetak nilainya.
+  JWT_SECRET: z.string().min(32),
+  JWT_ISSUER: z.string().min(1).default('aksara'),
+  JWT_AUDIENCE: z.string().min(1).default('aksara-web'),
+  JWT_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
 });
 
 const parsed = envSchema.safeParse(process.env);

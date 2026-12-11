@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 7/36 tugas (19%).  
-**Tugas berikutnya:** T08 (HUMAN REVIEW).  
+**Progres implementasi & validasi (termasuk gate):** 9/36 tugas (25%).  
+**Tugas berikutnya:** T10.  
 **Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -47,11 +47,11 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 - [x] **T05 — Migration users, lecturers, lecturer_slots.** Dep: T03–T04. Terapkan PK/FK/UNIQUE/CHECK, index dan kolom sesuai arsitektur. Selesai jika migration berhasil di DB test kosong dan query membuktikan constraint dasar.
 - [x] **T06 — Migration applications dan allocations.** Dep: T05. Terapkan partial unique index, FK gabungan, unique student/slot/application, metadata reject/approve, status dasar OPEN/REJECTED. Selesai jika migration dan tes constraint awal lulus.
 - [x] **T07 — Seed data demo dan fixture test.** Dep: T06. Buat akun Mahasiswa/Kaprodi fiktif dengan password hash, dosen A kuota 5/teralokasi 4, tiga calon mahasiswa berbeda, dosen lain dan kuota nol. Selesai jika fixture konsisten dan reset aman hanya untuk test; query menunjukkan 4/5.
-- [ ] **T08 — Review desain dan implementasi invariant DB (HUMAN REVIEW).** Dep: T05–T07. Tunjukkan ERD, migration, FK/UNIQUE dan alasan slot menjamin cap. Selesai jika pemilik proyek memahami dan menyetujui bukti constraint sebelum implementasi transaksi dilanjutkan.
+- [x] **T08 — Review desain dan implementasi invariant DB (HUMAN REVIEW).** Dep: T05–T07. Tunjukkan ERD, migration, FK/UNIQUE dan alasan slot menjamin cap. Selesai jika pemilik proyek memahami dan menyetujui bukti constraint sebelum implementasi transaksi dilanjutkan.
 
 ### Fase 3 — Authentication dan authorization
 
-- [ ] **T09 — Implementasi login/auth.** Dep: T04–T08. Implementasikan login, JWT TTL, bcrypt, `/auth/me`, validasi dan rate limit. Selesai jika login valid/invalid, expiry dan token invalid teruji.
+- [x] **T09 — Implementasi login/auth.** Dep: T04–T08. Implementasikan login, JWT TTL, bcrypt, `/auth/me`, validasi dan rate limit. Selesai jika login valid/invalid, expiry dan token invalid teruji.
 - [ ] **T10 — RBAC dan ownership guard.** Dep: T09. Middleware STUDENT/KAPRODI, cek role aktual, helper ownership dan error mapping. Selesai jika tes 401/403 dan isolasi identitas lulus; cek kepemilikan endpoint aktual di T22.
 - [ ] **T11 — Halaman login dan layout peran.** Dep: T09–T10. Buat auth state memory, router guard, navigasi role, logout, loading/error. Selesai jika uji login dua peran, logout dan refresh sesuai kontrak; tidak menyimpan token di browser storage.
 
@@ -463,6 +463,80 @@ Kendala/risiko:
     penghapusan dan seed gagal - disengaja agar data tidak hilang diam-diam.
   - Akun demo memakai password terdokumentasi; hanya untuk lokal/demo.
 Tugas berikutnya: T08 (HUMAN REVIEW)
+```
+
+### Log 09
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T08 (HUMAN REVIEW)
+Status: DONE
+File berubah: TASKS.md (checkbox T08, ringkasan progres, entri log ini)
+Perintah/verifikasi aktual:
+  - git status -sb -> main...origin/main [ahead 3]
+  - git push origin main -> c5e3694..f476903 (T05-T07)
+  - Menunjukkan ERD, migration 0001/0002, FK/UNIQUE/CHECK, partial unique index,
+    dan argumen kapasitas = jumlah slot di sesi OpenCode
+Hasil aktual:
+  - Pemilik proyek menyetujui desain dan bukti invariant DB (jawaban gate:
+    "Push + setujui T08, lanjut").
+  - GitHub kini sinkron sampai commit f476903 (T07); T05-T07 sebelumnya hanya lokal.
+  - 23/23 test integrasi lulus; bukti ada di docs/evidence/T05-schema.md,
+    T06-schema.md, dan T07-seed.md.
+Bukti: docs/evidence/T05-schema.md, T06-schema.md, T07-seed.md; riwayat commit
+  4515af2, cef101e, f476903.
+Persetujuan manusia: Pemilik proyek — 2026-12-12 — menyetujui desain schema,
+  invariant slot, FK/UNIQUE, dan bukti constraint; implementasi transaksi boleh
+  dilanjutkan.
+Kendala/risiko:
+  - Persetujuan diberikan atas ringkasan desain dan bukti tertulis; revisi schema
+    setelah ini wajib memperbarui migration baru, dokumen, dan test terkait.
+  - Migration terapan bersifat immutable (checksum); perubahan schema harus
+    melalui migration 0003+.
+Tugas berikutnya: T09
+```
+
+### Log 10
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T09
+Status: DONE
+File berubah: server/src/config/env.ts, server/src/db/pool.ts (baru),
+  server/src/models/user.ts (baru), server/src/repositories/userRepository.ts (baru),
+  server/src/services/authService.ts (baru), server/src/middleware/authenticate.ts (baru),
+  server/src/controllers/authController.ts (baru), server/src/routes/auth.ts (baru),
+  server/src/routes/index.ts, server/src/types/express.d.ts (baru),
+  server/tests/integration/auth.test.ts (baru), .env.example,
+  docs/evidence/T09-auth.md (baru), README.md, TASKS.md; .env lokal (tidak di-commit)
+Perintah/verifikasi aktual:
+  - Menambahkan JWT_SECRET acak 64 hex ke .env lokal tanpa mencetak nilainya
+  - npm run typecheck --workspace server; npm run lint
+  - npm test --workspace server
+  - npm run build --workspace server
+  - node server/dist/index.js + health, login valid, /auth/me, login salah, token palsu
+  - npm run verify
+Hasil aktual (pass/fail):
+  - Typecheck dan lint exit 0.
+  - Test: 4 file, 33/33 PASS (10 kasus auth baru).
+  - Live HTTP: health 200; login Kaprodi 200 dengan expiresIn=900; /auth/me 200
+    role KAPRODI; password salah 401; token palsu 401.
+  - JWT diverifikasi dengan algoritma HS256, issuer, audience, dan expiry; role
+    dibaca ulang dari database. Password bcrypt cost 12; identifier tidak ada
+    tetap menjalankan compare hash dummy.
+  - Rate limit login: percobaan gagal berulang -> 429 RATE_LIMITED.
+  - Response login/me terbukti tidak memuat password/hash.
+  - npm run verify: exit 0.
+Bukti: docs/evidence/T09-auth.md.
+Persetujuan manusia: T09 bukan gate review; gate berikutnya T21.
+Kendala/risiko:
+  - Rate limit berbasis memory proses (belum shared store) - keterbatasan MVP.
+  - Belum ada logout server-side/revocation; token sah sampai expiry 900 detik.
+  - UI login dan penyimpanan token di memory baru dikerjakan T11; RBAC/ownership T10.
+  - Test API memakai TEST_DATABASE_URL otomatis saat NODE_ENV=test.
+Tugas berikutnya: T10
 ```
 
 ## 6. Catatan khusus untuk agent baru

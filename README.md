@@ -12,10 +12,11 @@ validasi UI.
 > konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) pada **T03**,
 > scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**,
 > migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**,
-> migration pengajuan/alokasi dengan constraint kuota pada **T06**, dan seed data
-> demo (akun fiktif, Dosen A 4/5) pada **T07**. Fitur aplikasi (auth, pengajuan,
-> kuota, approve) **belum ada**. Jangan menganggap repository ini dapat didemokan
-> sebelum tugas terkait selesai dan diverifikasi.
+> migration pengajuan/alokasi dengan constraint kuota pada **T06**, seed data
+> demo (akun fiktif, Dosen A 4/5) pada **T07**, gate review invariant DB pada
+> **T08**, dan API autentikasi login/JWT pada **T09**. Fitur pengajuan, kuota,
+> dan approve **belum ada**; UI login baru dikerjakan pada T11. Jangan menganggap
+> repository ini dapat didemokan sebelum tugas terkait selesai dan diverifikasi.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -70,7 +71,7 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run format` | Prettier menulis ulang format |
 | `npm run format:check` | Cek format tanpa mengubah file |
 | `npm run typecheck` | `tsc --noEmit` di setiap workspace (strict) |
-| `npm run test` | Vitest di setiap workspace (belum ada test file) |
+| `npm run test` | Vitest di setiap workspace (33 test integrasi server) |
 | `npm run verify` | lint + format check + typecheck + test |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 | `npm run db:migrate --workspace server` | Terapkan migration ke database development |
@@ -92,6 +93,22 @@ proxy `/api` ke Express sehingga origin konsisten dan CORS tidak dibutuhkan di b
 Health check API: `GET /api/v1/health` → `200 {"data":{"status":"ok"}}`. Route tak dikenal
 memakai format `{"error":{"code":"NOT_FOUND","message":"..."}}`. Kode produk lain
 (`QUOTA_FULL`, dll.) ditambahkan pada tugas terkait.
+
+Autentikasi (API, T09):
+
+```bash
+# login demo (data seed T07) -> accessToken + expiresIn (900 detik)
+curl -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"identifier":"kaprodi","password":"Kaprodi#2026"}'
+
+# identitas & role dari token
+curl http://localhost:3000/api/v1/auth/me -H "Authorization: Bearer <accessToken>"
+```
+
+Token JWT HS256 berlaku 15 menit; role selalu dibaca ulang dari database. Percobaan
+login gagal dibatasi 10 kali per 15 menit per IP (429). UI belum memakai API ini
+sampai T11.
 
 ## Database lokal
 
@@ -122,7 +139,7 @@ Konfigurasi koneksi disimpan di `.env` (root, di-ignore git):
 
 ```bash
 cp .env.example .env   # PowerShell: Copy-Item .env.example .env
-# isi password role, lalu:
+# isi password role + JWT_SECRET acak (>= 32 karakter), lalu:
 npm run db:ping --workspace server
 ```
 
@@ -174,23 +191,26 @@ AKSARA/
     ├── migrations/        # SQL migration terurut (0001 skema dasar, 0002 pengajuan/alokasi)
     ├── tests/             # integration test Vitest (PostgreSQL nyata, berurutan)
     │   ├── helpers/testDatabase.ts
-    │   └── integration/{schema,applications,seed}.test.ts
+    │   └── integration/{schema,applications,seed,auth}.test.ts
     ├── vitest.config.ts
     └── src/
         ├── app.ts, index.ts
         ├── config/env.ts
-        ├── controllers/healthController.ts
-        ├── services/healthService.ts
+        ├── controllers/{healthController,authController}.ts
+        ├── services/{healthService,authService}.ts
         ├── db/
         │   ├── ping.ts        # verifikasi koneksi dev/test
+        │   ├── pool.ts        # pool runtime (dev/test)
         │   ├── migrate.ts     # runner migration + checksum + advisory lock
         │   ├── migrate-cli.ts # npm run db:migrate[:test]
         │   ├── seed.ts        # fixture demo + guard reset test
         │   └── seed-cli.ts    # npm run db:seed / db:reset:test
         ├── errors/ApiError.ts
-        ├── middleware/errorHandler.ts
-        ├── repositories/
-        └── routes/
+        ├── middleware/{errorHandler,authenticate}.ts
+        ├── models/user.ts
+        ├── repositories/userRepository.ts
+        ├── types/express.d.ts
+        └── routes/{index,health,auth}.ts
 ```
 
 Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
@@ -208,12 +228,12 @@ Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
 ## Keamanan dan keterbatasan saat ini
 
 - Tidak ada secret di repository. `.env` di-ignore dan terverifikasi tidak terlacak;
-  `.env.example` hanya berisi placeholder. Password database hanya ada di `.env` lokal.
+  `.env.example` hanya berisi placeholder. Password database dan `JWT_SECRET` hanya
+  ada di `.env` lokal; jangan mencetak nilainya ke log.
 - Role runtime `aksara_app` tidak memiliki hak DDL; pembuatan schema/tabel dilakukan
   melalui role migrasi pada T05–T06.
-- Belum ada autentikasi atau endpoint domain. Akun demo fiktif tersedia lewat seed
-  (T07) dengan password terdokumentasi; jangan dipakai pada deployment publik.
-  Schema (`users`, `lecturers`, `lecturer_slots`, `applications`, `allocations`)
-  sudah dibuat pada T05–T06.
+- API autentikasi T09 sudah ada: login bcrypt + JWT HS256 15 menit, `/auth/me`, dan
+  rate limit login. Role dibaca ulang dari database. Belum ada RBAC/ownership guard
+  (T10) maupun UI login (T11). Akun demo fiktif hanya untuk lokal/demo.
 - Belum ada hasil pengujian integritas kuota/concurrency; klaim tersebut hanya boleh
   dibuat setelah T25–T30 dengan PostgreSQL nyata dan bukti di `docs/evidence/`.
