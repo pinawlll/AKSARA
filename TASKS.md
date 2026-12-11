@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 1/36 tugas (3%).  
-**Tugas berikutnya:** T02.  
+**Progres implementasi & validasi (termasuk gate):** 2/36 tugas (6%).  
+**Tugas berikutnya:** T03 (menunggu PostgreSQL terpasang).  
 **Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -38,7 +38,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 
 ### Fase 1 — Setup dan fondasi
 
-- [ ] **T02 — Inisialisasi repository/workspaces.** Dep: T01. Buat struktur client/server, package scripts, README awal, gitignore dan lockfile. Selesai jika dependency terpasang dan perintah dasar terdokumentasi, tanpa menghapus file konteks.
+- [x] **T02 — Inisialisasi repository/workspaces.** Dep: T01. Buat struktur client/server, package scripts, README awal, gitignore dan lockfile. Selesai jika dependency terpasang dan perintah dasar terdokumentasi, tanpa menghapus file konteks.
 - [ ] **T03 — Setup PostgreSQL dan konfigurasi.** Dep: T02. Siapkan env contoh, DB development dan DB test yang terisolasi; Docker opsional. Selesai jika koneksi keduanya terverifikasi dan tidak ada secret di repo.
 - [ ] **T04 — Scaffold client dan Express REST API.** Dep: T02–T03. Buat router, controller, service/repository folder, error handler dan `/api/v1/health`; siapkan Vite proxy. Selesai jika client build, API health 200 dan lint/typecheck awal lulus.
 
@@ -155,6 +155,52 @@ Kendala/risiko: PostgreSQL belum terpasang dan Docker tidak tersedia di mesin in
   T03 dan seluruh pengujian DB/concurrency bergantung pada instalasi PostgreSQL lokal
   oleh pemilik proyek (sesuai keputusan pemilik: akan diinstal sendiri).
 Tugas berikutnya: T02
+```
+
+### Log 02
+
+```text
+Tanggal/waktu: 2026-12-11
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T02
+Status: DONE
+File berubah: .gitignore, .gitattributes, .prettierrc.json, .prettierignore,
+  eslint.config.js, package.json, package-lock.json, README.md,
+  client/package.json, client/tsconfig.json, client/src/main.ts,
+  server/package.json, server/tsconfig.json, server/src/index.ts
+Perintah/verifikasi aktual:
+  - git init -b main; commit baseline dokumen (44c022b)
+  - npm install (root, server, client; workspaces)
+  - npm ls --workspaces --depth=0
+  - node --input-type=module -e "import bcrypt, pg, express, zod ..." (smoke import)
+  - Set-Content .env dummy; git status --porcelain; Remove-Item .env
+  - npm run lint / npm run format:check / npm run typecheck / npm run test
+  - npm run verify *> $null; $LASTEXITCODE
+Hasil aktual:
+  - npm install: 0 vulnerabilities pada setiap langkah; lockfile terbentuk.
+  - Workspace terpasang: @aksara/client (react 19.3.1, react-dom 19.3.1,
+    react-router-dom 7.18.7, vite 8.4.2, @vitejs/plugin-react 6.3.1,
+    typescript 6.0.3) dan @aksara/server (express 5.3.0, pg 8.23.1, bcrypt 6.0.0,
+    jsonwebtoken 9.0.3, dotenv 18.0.10, cors 2.8.6, helmet 9.0.0,
+    express-rate-limit 8.7.6, zod 4.6.7, tsx 4.23.15, vitest 5.1.2, supertest 7.3.2,
+    typescript 6.0.3).
+  - Smoke import bcrypt/pg/express/zod: {"bcrypt":true,"pg":"function",
+    "express":"function","zod":"function"} — bcrypt native bekerja di Windows.
+  - .env dummy TIDAK muncul di git status -> .gitignore efektif; file dummy dihapus.
+  - npm run lint: exit 0. format:check: "All matched files use Prettier code style!".
+  - typecheck: kedua workspace lulus (tsc --noEmit, strict).
+  - test: Vitest "No test files found, exiting with code 0" (--passWithNoTests).
+  - npm run verify: exit=0.
+Bukti: output perintah di sesi 2026-12-11; commit git untuk snapshot file.
+Persetujuan manusia: Rencana T02 dan pemakaian zod disetujui pemilik proyek 2026-12-11.
+Kendala/risiko:
+  - PostgreSQL dan Docker belum tersedia di mesin ini; T03 BLOCKED sampai pemilik
+    proyek memasang PostgreSQL lokal (keputusan pemilik).
+  - Registry memasang versi mayor lebih baru dari dugaan awal (TypeScript 6, Vite 8,
+    Vitest 5, Express 5). Semua lolos lint/typecheck/test; perilaku Express 5 akan
+    diverifikasi pada T04.
+  - Script dev/build aplikasi belum ada (dijadwalkan T04); Playwright dijadwalkan T28.
+Tugas berikutnya: T03 (butuh PostgreSQL lokal) atau T04 setelah T03.
 ```
 
 ## 6. Catatan khusus untuk agent baru

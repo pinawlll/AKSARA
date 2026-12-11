@@ -1,0 +1,8 @@
+# Dokumen kontrak proyek ditulis manual (baris & urutan sengaja); jangan diformat ulang.
+*.md
+
+node_modules/
+dist/
+coverage/
+package-lock.json
+docs/evidence/
