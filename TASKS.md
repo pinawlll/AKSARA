@@ -1,0 +1,162 @@
+# TASKS.md — Aksara
+
+**Proyek:** Kuota & Bimbingan Tugas Akhir (Tema 5)  
+**Format:** Sprint backlog / micro-task checklist, W5HH dan Plan → Execute → Verify → Report.  
+**Status awal:** Dokumen perencanaan tersedia; implementasi aplikasi belum dimulai dan belum diuji.
+
+## 1. Cara memakai checklist (semua AI coding agent)
+
+- `- [ ]` = belum memenuhi Definition of Done (termasuk ongoing, blocked, gagal, menunggu review).
+- `- [x]` = seluruh kriteria tugas terpenuhi, pekerjaan disimpan, bukti verifikasi dicatat dan persetujuan manusia ada bila diwajibkan.
+- Baca empat file Markdown di root, cek repository dan handoff. Ambil tugas ber-ID terkecil yang belum selesai dengan dependensi terpenuhi, kecuali pemilik proyek memberi urutan lain yang tetap memenuhi dependensi.
+- Kerjakan satu micro-task; verifikasi; **edit checkbox pada file ini** setelah selesai; isi log. Jangan centang hanya karena kode sudah ditulis atau karena agent lain mengatakan selesai tanpa bukti.
+- Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
+- Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
+
+**Progres implementasi & validasi (termasuk gate):** 1/36 tugas (3%).  
+**Tugas berikutnya:** T02.  
+**Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
+Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
+
+## 2. W5HH proyek
+
+| Aspek | Rencana |
+|---|---|
+| What | Web Aksara: pengajuan proposal, pemilihan dosen, kuota dan persetujuan |
+| Why | Integritas alokasi, terutama batas kuota absolut pada permintaan bersamaan |
+| Who | Mahasiswa sebagai arsitek/reviewer; AI agent sebagai pair programmer; aktor aplikasi: Mahasiswa dan Kaprodi |
+| When | Urutan fase di bawah; tidak mengasumsikan tanggal deadline yang belum diberikan |
+| Where | Root repository `aksara`, klien web, backend REST API, PostgreSQL lokal/test |
+| How | 3-tier MVC, transaksi dan constraint slot, tes berlapis, human review |
+| How much | MVP terukur lewat 36 tugas dan bukti acceptance, tanpa layanan berbayar yang diwajibkan |
+
+## 3. Backlog
+
+### Fase 0 — Baseline dan persetujuan arsitek
+
+- [x] **T01 — Review empat dokumen konteks (HUMAN REVIEW).** Dep: —. Periksa identitas Aksara, scope, keputusan stack, aktor, alur PENDING/APPROVED/REJECTED, hard problem dan checklist terhadap kedua PPT. Selesai jika pemilik proyek menyetujui baseline atau revisi telah disetujui; catat keputusan nyata.
+
+### Fase 1 — Setup dan fondasi
+
+- [ ] **T02 — Inisialisasi repository/workspaces.** Dep: T01. Buat struktur client/server, package scripts, README awal, gitignore dan lockfile. Selesai jika dependency terpasang dan perintah dasar terdokumentasi, tanpa menghapus file konteks.
+- [ ] **T03 — Setup PostgreSQL dan konfigurasi.** Dep: T02. Siapkan env contoh, DB development dan DB test yang terisolasi; Docker opsional. Selesai jika koneksi keduanya terverifikasi dan tidak ada secret di repo.
+- [ ] **T04 — Scaffold client dan Express REST API.** Dep: T02–T03. Buat router, controller, service/repository folder, error handler dan `/api/v1/health`; siapkan Vite proxy. Selesai jika client build, API health 200 dan lint/typecheck awal lulus.
+
+### Fase 2 — Database relasional dan constraint
+
+- [ ] **T05 — Migration users, lecturers, lecturer_slots.** Dep: T03–T04. Terapkan PK/FK/UNIQUE/CHECK, index dan kolom sesuai arsitektur. Selesai jika migration berhasil di DB test kosong dan query membuktikan constraint dasar.
+- [ ] **T06 — Migration applications dan allocations.** Dep: T05. Terapkan partial unique index, FK gabungan, unique student/slot/application, metadata reject/approve, status dasar OPEN/REJECTED. Selesai jika migration dan tes constraint awal lulus.
+- [ ] **T07 — Seed data demo dan fixture test.** Dep: T06. Buat akun Mahasiswa/Kaprodi fiktif dengan password hash, dosen A kuota 5/teralokasi 4, tiga calon mahasiswa berbeda, dosen lain dan kuota nol. Selesai jika fixture konsisten dan reset aman hanya untuk test; query menunjukkan 4/5.
+- [ ] **T08 — Review desain dan implementasi invariant DB (HUMAN REVIEW).** Dep: T05–T07. Tunjukkan ERD, migration, FK/UNIQUE dan alasan slot menjamin cap. Selesai jika pemilik proyek memahami dan menyetujui bukti constraint sebelum implementasi transaksi dilanjutkan.
+
+### Fase 3 — Authentication dan authorization
+
+- [ ] **T09 — Implementasi login/auth.** Dep: T04–T08. Implementasikan login, JWT TTL, bcrypt, `/auth/me`, validasi dan rate limit. Selesai jika login valid/invalid, expiry dan token invalid teruji.
+- [ ] **T10 — RBAC dan ownership guard.** Dep: T09. Middleware STUDENT/KAPRODI, cek role aktual, helper ownership dan error mapping. Selesai jika tes 401/403 dan isolasi identitas lulus; cek kepemilikan endpoint aktual di T22.
+- [ ] **T11 — Halaman login dan layout peran.** Dep: T09–T10. Buat auth state memory, router guard, navigasi role, logout, loading/error. Selesai jika uji login dua peran, logout dan refresh sesuai kontrak; tidak menyimpan token di browser storage.
+
+### Fase 4 — Core features (70% scaffolding + business logic)
+
+- [ ] **T12 — API baca dosen dan kuota.** Dep: T08–T10. Hitung kapasitas/terpakai/sisa dari slot/alokasi termasuk nol slot, tanpa counter duplikat. Selesai jika FR-03 teruji untuk 4/5, 5/5, 0/0.
+- [ ] **T13 — Service/API pembuatan dan perubahan dosen/kuota.** Dep: T12. Buat helper transaksi, tambah/edit dosen, set capacity dengan lock lecturer; tambah/hapus slot kosong atomik. Selesai jika tambah/kurang, batas 0–1000, kode dosen duplikat, dan penurunan di bawah terpakai teruji.
+- [ ] **T14 — API submit pengajuan.** Dep: T10,T12. Validasi judul/ringkasan/dosen, identity dari auth, insert OPEN, mapping unique active. Selesai jika submit PENDING, input salah, dosen tidak ada, duplikasi dan kondisi dosen penuh teruji.
+- [ ] **T15 — API riwayat dan review pengajuan.** Dep: T14. Implementasikan query status terpusat, riwayat sendiri, daftar/detail Kaprodi, filter dan pagination. Selesai jika status turunan, akses milik sendiri dan pembatasan role teruji.
+- [ ] **T16 — API reject.** Dep: T15. Lock application, validasi PENDING, alasan dan metadata, commit; tidak memakai slot. Selesai jika penolakan, pengajuan ulang, alasan invalid dan status terminal teruji.
+- [ ] **T17 — Dashboard, daftar dosen dan form mahasiswa.** Dep: T11,T12,T14–T16. Integrasi API, validasi form, warning penuh, riwayat dan status. Selesai jika alur submit dan reject terlihat benar tanpa data hard-coded.
+- [ ] **T18 — Dashboard Kaprodi dan manajemen dosen/kuota.** Dep: T11–T13,T15. Buat ringkasan, list, form tambah/edit, perubahan kapasitas dan error konflik. Selesai jika UI menggunakan API nyata dan refresh setelah perubahan.
+
+### Fase 5 — The 30% Hard Problem (transaksi alokasi)
+
+- [ ] **T19 — Implementasi approve atomik.** Dep: T08,T13,T15–T16. Lock application lalu lecturer, query slot terbaru setelah lock, insert allocation dengan metadata, commit/rollback. Selesai jika normal approve, penuh, kuota nol dan approve ulang teruji; tanpa penambahan slot pada approve.
+- [ ] **T20 — API daftar alokasi dan integrasi UI review.** Dep: T17–T19. Kaprodi melihat daftar alokasi, approve/reject dengan konfirmasi, 409 dan refetch; mahasiswa melihat APPROVED. Selesai jika alur lengkap dua peran teruji.
+- [ ] **T21 — Review transaksi dan keamanan (HUMAN REVIEW).** Dep: T09–T10,T13,T16,T19–T20. Tunjukkan transaction boundary, lock order, SQL parameterization, role, error mapping, timeout, no token leak dan invariant. Selesai jika pemilik proyek menyetujui implementasi atau perbaikan telah diverifikasi.
+
+### Fase 6 — Verifikasi dan pengujian ekstrem
+
+- [ ] **T22 — Integration/API regression.** Dep: T21. Uji seluruh FR, termasuk role, ownership, input, 401/403/404/409, kondisi nol, terminal, duplicate dan status konsisten. Selesai jika suite lulus dan hasil dicatat.
+- [ ] **T23 — Tes langsung constraint database.** Dep: T21. Coba insert slot tidak ada, slot ganda, student ganda, mismatch application, REJECTED, hapus slot terisi. Selesai jika semua ditolak DB dan state awal tetap benar. Gunakan DB test.
+- [ ] **T24 — Siapkan concurrency runner dan fixture repeatable.** Dep: T07,T19,T22. Buat barrier, request API sah, pool >=3, fixture terisolasi, verifikasi output HTTP dan SQL. Selesai jika runner dapat dijalankan ulang dan tidak menjalankan reset terhadap DB non-test.
+- [ ] **T25 — Uji utama 4/5 + 3 request simultan.** Dep: T24. Submit tiga PENDING paralel, lalu approve paralel; ulang minimal 20 putaran. Selesai jika setiap putaran tepat 1×200, 2×409 QUOTA_FULL, akhir 5/5, 2 PENDING dan tidak ada alokasi duplikat; simpan output aktual tiap putaran.
+- [ ] **T26 — Uji race tambahan dan lock contention.** Dep: T24–T25. Tahan lock per dosen pada koneksi terpisah untuk memastikan contention; uji double approve, approve vs reject, submit ganda, approve vs quota update, dosen berbeda. Selesai jika hasil sesuai urutan serial yang sah, kapasitas tidak dilanggar dan konflik tidak menghasilkan 500 tak terduga.
+- [ ] **T27 — Uji rollback atomik.** Dep: T23,T25–T26. Paksa kegagalan setelah insert alokasi sebelum commit pada integration test; paksa kegagalan tengah perubahan slot. Selesai jika state/metadata/kapasitas kembali utuh, tidak ada sukses palsu dan tidak ada fault injection pada endpoint production.
+- [ ] **T28 — E2E dua peran.** Dep: T20,T22,T25–T27. Jalankan browser test login, pengajuan, review, approve/reject, konflik penuh, logout, route guard dan responsivitas. Selesai jika semua skenario UI yang diwajibkan lulus atau blocker diselesaikan.
+- [ ] **T29 — Audit kualitas, keamanan dan technical debt.** Dep: T21–T28. Jalankan lint, typecheck, unit/integration, build, dependency audit dan scan statis tersedia; review secret, lisensi, error handling dan query. Selesai jika tidak ada temuan kritis terbuka, hasil/keterbatasan tercatat dan regresi lulus.
+- [ ] **T30 — Review bukti hard problem (HUMAN REVIEW).** Dep: T23–T29. Tunjukkan output concurrency, SQL sebelum/sesudah, rollback, constraint dan explain mengapa DB menolak alokasi keenam. Selesai jika pemilik proyek menyetujui bukti nyata; agent tidak boleh mengklaim lulus atas nama manusia.
+
+### Fase 7 — Integrasi akhir dan persiapan presentasi
+
+- [ ] **T31 — Rapikan README dan instruksi setup/test.** Dep: T29–T30. Dokumentasikan prasyarat, env, instalasi, migration/seed, akun demo fiktif, run, test, concurrency runner dan keterbatasan. Selesai jika setup ulang dapat diikuti pada environment bersih atau keterbatasan verifikasi diselesaikan.
+- [ ] **T32 — Dokumentasi bukti dan traceability.** Dep: T30–T31. Simpan bukti tes, FR/NFR mapping, ringkasan arsitektur/ERD dan catatan 30% Hard Problem. Selesai jika klaim dapat ditelusuri ke output nyata; tidak ada secret.
+- [ ] **T33 — Siapkan skenario demo ekstrem.** Dep: T32. Siapkan fixture 4/5, tiga mahasiswa dan runner, demonstrasikan 1 sukses/2 gagal, SQL akhir, rollback dan alasan constraint. Selesai jika dry run berhasil; bukan hanya happy path.
+- [ ] **T34 — Final regression dan repository hygiene.** Dep: T31–T33. Jalankan seluruh suite dan build akhir, cek git diff/status, empat Markdown di root, lockfile, migration, seed, README dan evidence. Selesai jika deliverables lengkap dan tidak ada regresi.
+- [ ] **T35 — Review kesiapan presentasi dan rilis (HUMAN REVIEW).** Dep: T34. Pemilik proyek memeriksa demo, memahami arsitektur dan mekanisme 30% serta menyetujui kesiapan. Selesai jika persetujuan nyata tercatat; perbaikan wajib ditangani sebelum gate dicentang.
+- [ ] **T36 — Handoff final.** Dep: T35. Catat status akhir seluruh tes, file, keterbatasan, cara menjalankan dan langkah demo. Selesai jika repository siap diserahkan, progress dihitung ulang dan tidak ada klaim pekerjaan yang belum dilakukan. Push/publikasi hanya jika pemilik proyek mengizinkan.
+
+## 4. Matriks uji penerimaan minimum
+
+| ID uji | Kondisi | Ekspektasi | Tugas |
+|---|---|---|---|
+| TC01 | Login benar/salah, token kedaluwarsa, role salah | 200/401/403 sesuai kontrak | T09–T11,T22 |
+| TC02 | Mahasiswa A akses pengajuan B | 404, tanpa data bocor | T22 |
+| TC03 | Submit valid, invalid, duplicate aktif | 201 PENDING, 400, 409 | T14,T22 |
+| TC04 | Reject PENDING, alasan kosong, submit ulang | REJECTED tanpa slot; 400; submit ulang 201 | T16,T22 |
+| TC05 | Approve 4/5 normal | 200, total 5/5, APPROVED | T19 |
+| TC06 | Approve saat 5/5 atau 0/0 | 409 QUOTA_FULL, PENDING | T19,T22 |
+| TC07 | Kuota dikurangi di bawah terpakai | 409, kapasitas tidak berubah | T13,T22 |
+| TC08 | 3 approve paralel pada 4/5 | 1×200, 2×409 QUOTA_FULL, final 5/5 | T25 |
+| TC09 | Approve dua kali untuk pengajuan yang sama | 1 sukses, 1 konflik, hanya satu alokasi | T26 |
+| TC10 | Approve vs reject | Hanya satu keputusan terminal; konsisten | T26 |
+| TC11 | Approve vs set quota | Hasil sesuai salah satu urutan serial; alokasi <= kapasitas | T26 |
+| TC12 | Insert melanggar FK/UNIQUE atau hapus slot terisi | Database menolak, rollback | T23 |
+| TC13 | Gagal setelah insert sebelum commit | Tidak ada alokasi/metadata parsial | T27 |
+| TC14 | Gagal saat perubahan beberapa slot | Kapasitas sebelumnya tetap | T27 |
+| TC15 | UI dua peran dan refresh data konflik | Status dan kuota sesuai API/database | T28 |
+| TC16 | Submit paralel mahasiswa yang sama | Satu aktif; konflik request lain | T26 |
+| TC17 | Approve dosen berbeda | Keduanya dapat berhasil jika slot tersedia | T26 |
+
+## 5. Log progres / handoff antar-agent
+
+Entri berikut dicatat berdasarkan kejadian nyata. Tambahkan entri baru untuk setiap tugas yang diverifikasi, percobaan terblokir, perubahan keputusan, atau gate review. Jangan hapus log sebelumnya.
+
+Template (isi hanya berdasarkan kejadian sebenarnya):
+
+```text
+Tanggal/waktu:
+Agent/pengembang:
+ID tugas:
+Status: DONE / IN_PROGRESS / BLOCKED / WAITING_REVIEW / REOPENED
+File berubah:
+Perintah/verifikasi aktual:
+Hasil aktual (pass/fail/not run):
+Bukti (path atau ringkasan output):
+Persetujuan manusia (jika perlu, siapa dan kapan):
+Kendala/risiko:
+Tugas berikutnya:
+```
+
+### Log 01
+
+```text
+Tanggal/waktu: 2026-12-11
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T01
+Status: DONE
+File berubah: TASKS.md (checkbox T01, ringkasan progres, writer aktif, entri log ini)
+Perintah/verifikasi aktual: membaca REQUIREMENTS.md, ARCHITECTURE.md, RULES.md, TASKS.md;
+  inspeksi isi folder AKSARA; cek environment: node -v (v24.16.0), npm -v (11.13.0),
+  git --version (2.51.2), psql (tidak ditemukan), docker (tidak ditemukan)
+Hasil aktual: Review dokumen selesai. Pemilik proyek menyetujui baseline apa adanya
+  (scope MVP, stack, schema slot, lock order, kontrak API, gate review). Tidak ada kode
+  yang diklaim; repository memang belum berisi implementasi.
+Bukti: Pernyataan persetujuan pemilik proyek pada sesi OpenCode tanggal 2026-12-11
+  (jawaban atas pertanyaan gate T01).
+Persetujuan manusia: Pemilik proyek — 2026-12-11 — baseline disetujui apa adanya.
+Kendala/risiko: PostgreSQL belum terpasang dan Docker tidak tersedia di mesin ini.
+  T03 dan seluruh pengujian DB/concurrency bergantung pada instalasi PostgreSQL lokal
+  oleh pemilik proyek (sesuai keputusan pemilik: akan diinstal sendiri).
+Tugas berikutnya: T02
+```
+
+## 6. Catatan khusus untuk agent baru
+
+Tidak perlu mengetahui percakapan dari agent sebelumnya. Empat dokumen ini dan log repository adalah konteks bersama. Jangan mengulang pekerjaan yang sudah terverifikasi tanpa alasan. Jika file/bukti yang disebutkan tidak ditemukan, laporkan dan verifikasi ulang sebelum melanjutkan. Setelah semua checkbox benar-benar selesai, tetap tampilkan bukti tes dan keterbatasan proyek; persentase 100% bukan pengganti bukti integritas sistem.
