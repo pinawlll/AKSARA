@@ -10,9 +10,10 @@ validasi UI.
 
 > **Status:** implementasi sedang berjalan. Workspace dan tooling selesai pada **T02**,
 > konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) pada **T03**,
-> scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**, dan
-> migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**. Fitur aplikasi
-> (auth, pengajuan, kuota, approve) **belum ada**. Jangan menganggap repository ini dapat
+> scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**,
+> migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**, dan migration
+> pengajuan/alokasi dengan constraint kuota pada **T06**. Fitur aplikasi (auth,
+> pengajuan, kuota, approve) **belum ada**. Jangan menganggap repository ini dapat
 > didemokan sebelum tugas terkait selesai dan diverifikasi.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
@@ -144,9 +145,10 @@ AKSARA/
 │       └── styles/global.css
 └── server/                # REST API (kerangka; auth/domain pada T09+)
     ├── package.json, tsconfig.json, tsconfig.build.json
-    ├── migrations/        # SQL migration terurut (0001 = users, lecturers, slots)
+    ├── migrations/        # SQL migration terurut (0001 skema dasar, 0002 pengajuan/alokasi)
     ├── tests/             # integration test Vitest (PostgreSQL nyata)
-    │   └── integration/schema.test.ts
+    │   ├── helpers/testDatabase.ts
+    │   └── integration/{schema,applications}.test.ts
     └── src/
         ├── app.ts, index.ts
         ├── config/env.ts
@@ -181,7 +183,8 @@ disimpan di `docs/evidence/`.
 - Role runtime `aksara_app` tidak memiliki hak DDL; pembuatan schema/tabel dilakukan
   melalui role migrasi pada T05–T06.
 - Belum ada autentikasi, endpoint domain, seed, atau akun demo. Jangan menambahkan
-  kredensial contoh yang dapat disalahgunakan. Schema awal (`users`, `lecturers`,
-  `lecturer_slots`) baru dibuat pada T05; `applications`/`allocations` menyusul T06.
+  kredensial contoh yang dapat disalahgunakan. Schema (`users`, `lecturers`,
+  `lecturer_slots`, `applications`, `allocations`) sudah dibuat pada T05–T06; seed
+  data fiktif menyusul T07.
 - Belum ada hasil pengujian integritas kuota/concurrency; klaim tersebut hanya boleh
   dibuat setelah T25–T30 dengan PostgreSQL nyata dan bukti di `docs/evidence/`.

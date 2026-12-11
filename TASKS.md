@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 5/36 tugas (14%).  
-**Tugas berikutnya:** T06.  
+**Progres implementasi & validasi (termasuk gate):** 6/36 tugas (17%).  
+**Tugas berikutnya:** T07.  
 **Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -45,7 +45,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 ### Fase 2 — Database relasional dan constraint
 
 - [x] **T05 — Migration users, lecturers, lecturer_slots.** Dep: T03–T04. Terapkan PK/FK/UNIQUE/CHECK, index dan kolom sesuai arsitektur. Selesai jika migration berhasil di DB test kosong dan query membuktikan constraint dasar.
-- [ ] **T06 — Migration applications dan allocations.** Dep: T05. Terapkan partial unique index, FK gabungan, unique student/slot/application, metadata reject/approve, status dasar OPEN/REJECTED. Selesai jika migration dan tes constraint awal lulus.
+- [x] **T06 — Migration applications dan allocations.** Dep: T05. Terapkan partial unique index, FK gabungan, unique student/slot/application, metadata reject/approve, status dasar OPEN/REJECTED. Selesai jika migration dan tes constraint awal lulus.
 - [ ] **T07 — Seed data demo dan fixture test.** Dep: T06. Buat akun Mahasiswa/Kaprodi fiktif dengan password hash, dosen A kuota 5/teralokasi 4, tiga calon mahasiswa berbeda, dosen lain dan kuota nol. Selesai jika fixture konsisten dan reset aman hanya untuk test; query menunjukkan 4/5.
 - [ ] **T08 — Review desain dan implementasi invariant DB (HUMAN REVIEW).** Dep: T05–T07. Tunjukkan ERD, migration, FK/UNIQUE dan alasan slot menjamin cap. Selesai jika pemilik proyek memahami dan menyetujui bukti constraint sebelum implementasi transaksi dilanjutkan.
 
@@ -375,6 +375,50 @@ Kendala/risiko:
   - Grant DML dieksekusi hanya bila role aksara_app ada; environment lain perlu
     menyesuaikan sendiri.
 Tugas berikutnya: T06
+```
+
+### Log 07
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T06
+Status: DONE
+File berubah: server/migrations/0002_applications_allocations.sql (baru),
+  server/tests/helpers/testDatabase.ts (baru),
+  server/tests/integration/applications.test.ts (baru),
+  server/tests/integration/schema.test.ts (refactor ke helper + daftar tabel),
+  docs/evidence/T06-schema.md (baru), README.md, TASKS.md
+Perintah/verifikasi aktual:
+  - npm run db:migrate --workspace server (development)
+  - npm run db:migrate:test --workspace server (ulang; idempotensi)
+  - psql: daftar constraint applications/allocations dan pg_indexes
+  - npm test --workspace server
+  - npx prettier --write tests/*.ts (SQL tidak diparse Prettier; dilewati)
+  - npm run verify
+Hasil aktual (pass/fail):
+  - Migration 0002 APPLIED di dev dan test; migration 0001 tetap SKIP.
+  - 21 constraint pada applications/allocations: 2 PK, 7 FK, 5 UNIQUE, 7 CHECK.
+  - Index termasuk applications_one_open_per_student (partial UNIQUE student_id
+    WHERE decision='OPEN'), unique application_id/student_id/(lecturer_id,slot_no),
+    dan index lecturer/decision serta created_at.
+  - Test integrasi: 2 file, 18/18 PASS. Ditolak DB: OPEN kedua (23505),
+    judul/ringkasan terlalu pendek (23514), metadata penolakan tidak lengkap
+    (23514), alokasi pada REJECTED / mahasiswa-dosen mismatch (23503),
+    slot tidak ada (23503), slot ganda (23505), alokasi ganda per pengajuan
+    (23505), hapus slot/pengajuan terisi (23503), ubah decision setelah
+    alokasi (23503). Alokasi sah -> status turunan APPROVED, kapasitas 5,
+    terpakai 1. Semua data di-rollback.
+  - npm run verify: exit 0.
+Bukti: docs/evidence/T06-schema.md.
+Persetujuan manusia: T06 bukan gate review; persetujuan desain invariant
+  dijadwalkan pada T08 (HUMAN REVIEW) setelah seed T07.
+Kendala/risiko:
+  - Test integrasi membutuhkan PostgreSQL lokal berjalan.
+  - Status APPROVED bergantung pada baris alokasi; belum ada service yang
+    menegakkan urutan lock (T19) sehingga invariant ini baru diuji di level DB.
+  - Migration SQL tidak diformat Prettier (tidak ada parser SQL); dibaca manual.
+Tugas berikutnya: T07
 ```
 
 ## 6. Catatan khusus untuk agent baru
