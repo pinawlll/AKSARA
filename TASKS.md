@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 6/36 tugas (17%).  
-**Tugas berikutnya:** T07.  
+**Progres implementasi & validasi (termasuk gate):** 7/36 tugas (19%).  
+**Tugas berikutnya:** T08 (HUMAN REVIEW).  
 **Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -46,7 +46,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 
 - [x] **T05 — Migration users, lecturers, lecturer_slots.** Dep: T03–T04. Terapkan PK/FK/UNIQUE/CHECK, index dan kolom sesuai arsitektur. Selesai jika migration berhasil di DB test kosong dan query membuktikan constraint dasar.
 - [x] **T06 — Migration applications dan allocations.** Dep: T05. Terapkan partial unique index, FK gabungan, unique student/slot/application, metadata reject/approve, status dasar OPEN/REJECTED. Selesai jika migration dan tes constraint awal lulus.
-- [ ] **T07 — Seed data demo dan fixture test.** Dep: T06. Buat akun Mahasiswa/Kaprodi fiktif dengan password hash, dosen A kuota 5/teralokasi 4, tiga calon mahasiswa berbeda, dosen lain dan kuota nol. Selesai jika fixture konsisten dan reset aman hanya untuk test; query menunjukkan 4/5.
+- [x] **T07 — Seed data demo dan fixture test.** Dep: T06. Buat akun Mahasiswa/Kaprodi fiktif dengan password hash, dosen A kuota 5/teralokasi 4, tiga calon mahasiswa berbeda, dosen lain dan kuota nol. Selesai jika fixture konsisten dan reset aman hanya untuk test; query menunjukkan 4/5.
 - [ ] **T08 — Review desain dan implementasi invariant DB (HUMAN REVIEW).** Dep: T05–T07. Tunjukkan ERD, migration, FK/UNIQUE dan alasan slot menjamin cap. Selesai jika pemilik proyek memahami dan menyetujui bukti constraint sebelum implementasi transaksi dilanjutkan.
 
 ### Fase 3 — Authentication dan authorization
@@ -419,6 +419,50 @@ Kendala/risiko:
     menegakkan urutan lock (T19) sehingga invariant ini baru diuji di level DB.
   - Migration SQL tidak diformat Prettier (tidak ada parser SQL); dibaca manual.
 Tugas berikutnya: T07
+```
+
+### Log 08
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T07
+Status: DONE
+File berubah: server/src/db/seed.ts (baru), server/src/db/seed-cli.ts (baru),
+  server/vitest.config.ts (baru), server/tests/integration/seed.test.ts (baru),
+  server/tests/integration/schema.test.ts (nilai unik UUID agar tidak bentrok seed),
+  server/package.json, server/tsconfig.json, docs/evidence/T07-seed.md (baru),
+  README.md, TASKS.md
+Perintah/verifikasi aktual:
+  - npm run db:seed --workspace server (development)
+  - psql (role aksara_app): kapasitas/terpakai/pending per dosen; hitung role
+  - npm run db:reset:test --workspace server
+  - npm test --workspace server
+  - npx vitest run --reporter=verbose (diagnosis kegagalan pertama)
+  - npm run verify
+Hasil aktual (pass/fail):
+  - Seed dev: 8 pengguna (1 KAPRODI + 7 STUDENT), 3 dosen, 8 slot,
+    7 pengajuan, 4 alokasi.
+  - Query: DSN-A 5/4 (sisa 1, 3 PENDING), DSN-B 3/0, DSN-C 0/0.
+  - Password demo di-hash bcrypt cost 12; test bcrypt.compare lulus dan hash
+    terbukti bukan teks biasa.
+  - Reset test berhasil; reset pada aksara_dev ditolak sebelum transaksi.
+  - Kegagalan awal ditemukan: schema.test memakai kode/identifier tetap yang
+    bentrok dengan seed yang sudah ter-commit. Diperbaiki dengan UUID acak;
+    test dijalankan ulang.
+  - Test integrasi akhir: 3 file, 23/23 PASS.
+  - npm run verify: exit 0.
+Bukti: docs/evidence/T07-seed.md.
+Persetujuan manusia: T07 bukan gate review. T08 (HUMAN REVIEW) adalah gate
+  berikutnya dan belum diminta/disetujui.
+Kendala/risiko:
+  - Vitest dijalankan berurutan (fileParallelism: false) karena satu DB test
+    dipakai bersama; paralel akan membuat reset/TRUNCATE saling bertabrakan.
+  - Seed mode tanpa reset menghapus baris demo berdasarkan ID tetap; jika baris
+    demo sudah diubah pengguna (mis. alokasi buatan sendiri), FK dapat menolak
+    penghapusan dan seed gagal - disengaja agar data tidak hilang diam-diam.
+  - Akun demo memakai password terdokumentasi; hanya untuk lokal/demo.
+Tugas berikutnya: T08 (HUMAN REVIEW)
 ```
 
 ## 6. Catatan khusus untuk agent baru

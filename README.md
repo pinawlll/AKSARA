@@ -11,10 +11,11 @@ validasi UI.
 > **Status:** implementasi sedang berjalan. Workspace dan tooling selesai pada **T02**,
 > konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) pada **T03**,
 > scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**,
-> migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**, dan migration
-> pengajuan/alokasi dengan constraint kuota pada **T06**. Fitur aplikasi (auth,
-> pengajuan, kuota, approve) **belum ada**. Jangan menganggap repository ini dapat
-> didemokan sebelum tugas terkait selesai dan diverifikasi.
+> migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**,
+> migration pengajuan/alokasi dengan constraint kuota pada **T06**, dan seed data
+> demo (akun fiktif, Dosen A 4/5) pada **T07**. Fitur aplikasi (auth, pengajuan,
+> kuota, approve) **belum ada**. Jangan menganggap repository ini dapat didemokan
+> sebelum tugas terkait selesai dan diverifikasi.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -74,6 +75,9 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 | `npm run db:migrate --workspace server` | Terapkan migration ke database development |
 | `npm run db:migrate:test --workspace server` | Terapkan migration ke database test (wajib sebelum test integrasi) |
+| `npm run db:seed --workspace server` | Isi/segarkan data demo pada database development |
+| `npm run db:seed:test --workspace server` | Isi data demo pada database test (tanpa reset) |
+| `npm run db:reset:test --workspace server` | Kosongkan tabel domain database test lalu seed ulang (ditolak untuk DB non-test) |
 
 Dokumen Markdown sengaja tidak diformat Prettier (lihat `.prettierignore`).
 
@@ -126,6 +130,28 @@ Keterbatasan yang diketahui: server database **tidak** menyala otomatis saat Win
 boot dan bukan Windows Service; jalankan perintah `pg_ctl start` di atas sebelum
 menjalankan test atau server API.
 
+## Data demo (seed)
+
+Data demo bersifat fiktif dan hanya untuk pengembangan/demo lokal:
+
+```bash
+npm run db:migrate --workspace server   # pastikan schema terpasang
+npm run db:seed --workspace server     # isi/segarkan data demo (dev)
+```
+
+| Peran | Identifier | Password |
+| --- | --- | --- |
+| Kaprodi | `kaprodi` | `Kaprodi#2026` |
+| Mahasiswa teralokasi | `2210001`–`2210004` | `Mahasiswa#2026` |
+| Calon mahasiswa (PENDING) | `2210101`–`2210103` | `Mahasiswa#2026` |
+
+Fixture awal: **Dosen A `DSN-A` 5 slot / 4 teralokasi / 3 PENDING**, Dosen B
+`DSN-B` 3/0, Dosen C `DSN-C` 0/0. Password disimpan sebagai hash bcrypt (cost 12).
+Seed ulang bersifat idempoten; `db:reset:test` menghapus seluruh tabel domain
+**hanya** bila nama database berakhiran `_test` (dijaga dua kali: flag CLI dan
+pengecekan `current_database()`). Jangan memakai akun demo ini pada deployment
+publik.
+
 ## Struktur repository
 
 ```text
@@ -146,9 +172,10 @@ AKSARA/
 └── server/                # REST API (kerangka; auth/domain pada T09+)
     ├── package.json, tsconfig.json, tsconfig.build.json
     ├── migrations/        # SQL migration terurut (0001 skema dasar, 0002 pengajuan/alokasi)
-    ├── tests/             # integration test Vitest (PostgreSQL nyata)
+    ├── tests/             # integration test Vitest (PostgreSQL nyata, berurutan)
     │   ├── helpers/testDatabase.ts
-    │   └── integration/{schema,applications}.test.ts
+    │   └── integration/{schema,applications,seed}.test.ts
+    ├── vitest.config.ts
     └── src/
         ├── app.ts, index.ts
         ├── config/env.ts
@@ -157,15 +184,17 @@ AKSARA/
         ├── db/
         │   ├── ping.ts        # verifikasi koneksi dev/test
         │   ├── migrate.ts     # runner migration + checksum + advisory lock
-        │   └── migrate-cli.ts # npm run db:migrate[:test]
+        │   ├── migrate-cli.ts # npm run db:migrate[:test]
+        │   ├── seed.ts        # fixture demo + guard reset test
+        │   └── seed-cli.ts    # npm run db:seed / db:reset:test
         ├── errors/ApiError.ts
         ├── middleware/errorHandler.ts
         ├── repositories/
         └── routes/
 ```
 
-Folder `seeds/` dibuat pada T07, `tests/e2e/` pada T28, dan bukti verifikasi
-disimpan di `docs/evidence/`.
+Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
+`docs/evidence/`.
 
 ## Konvensi kode
 
@@ -182,9 +211,9 @@ disimpan di `docs/evidence/`.
   `.env.example` hanya berisi placeholder. Password database hanya ada di `.env` lokal.
 - Role runtime `aksara_app` tidak memiliki hak DDL; pembuatan schema/tabel dilakukan
   melalui role migrasi pada T05–T06.
-- Belum ada autentikasi, endpoint domain, seed, atau akun demo. Jangan menambahkan
-  kredensial contoh yang dapat disalahgunakan. Schema (`users`, `lecturers`,
-  `lecturer_slots`, `applications`, `allocations`) sudah dibuat pada T05–T06; seed
-  data fiktif menyusul T07.
+- Belum ada autentikasi atau endpoint domain. Akun demo fiktif tersedia lewat seed
+  (T07) dengan password terdokumentasi; jangan dipakai pada deployment publik.
+  Schema (`users`, `lecturers`, `lecturer_slots`, `applications`, `allocations`)
+  sudah dibuat pada T05–T06.
 - Belum ada hasil pengujian integritas kuota/concurrency; klaim tersebut hanya boleh
   dibuat setelah T25–T30 dengan PostgreSQL nyata dan bukti di `docs/evidence/`.

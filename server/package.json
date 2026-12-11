@@ -12,6 +12,9 @@
     "db:ping": "tsx src/db/ping.ts",
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "db:migrate:test": "tsx src/db/migrate-cli.ts --test",
+    "db:seed": "tsx src/db/seed-cli.ts",
+    "db:seed:test": "tsx src/db/seed-cli.ts --test",
+    "db:reset:test": "tsx src/db/seed-cli.ts --test --reset",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

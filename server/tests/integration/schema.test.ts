@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -11,8 +13,15 @@ import {
 /**
  * Test integrasi tabel dasar `users`, `lecturers`, `lecturer_slots`
  * (migration 0001). Semua data ditulis di dalam transaksi dan di-rollback.
+ *
+ * Nilai unik memakai UUID acak agar tidak bertabrakan dengan seed demo yang
+ * mungkin sudah ter-commit pada database test.
  */
 let client: Client;
+
+function uniqueValue(prefix: string): string {
+  return `${prefix}-${randomUUID()}`;
+}
 
 beforeAll(async () => {
   await prepareTestDatabase();
@@ -48,16 +57,18 @@ describe('migration 0001: skema dasar', () => {
     await withRollback(client, async () => {
       const lecturer = await client.query<{ id: string }>(
         `insert into lecturers (lecturer_code, name)
-         values ('DSN-A', 'Dosen A')
+         values ($1, 'Dosen A')
          returning id`,
+        [uniqueValue('DSN')],
       );
       const lecturerId = lecturer.rows[0]?.id;
       expect(lecturerId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 
       const user = await client.query<{ id: string; role: string }>(
         `insert into users (identifier, name, password_hash, role)
-         values ('2210001', 'Mahasiswa A', '$2b$12$contoh-hash', 'STUDENT')
+         values ($1, 'Mahasiswa A', '$2b$12$contoh-hash', 'STUDENT')
          returning id, role`,
+        [uniqueValue('NIM')],
       );
       expect(user.rows[0]?.id).toMatch(/^[0-9a-f-]{36}$/);
       expect(user.rows[0]?.role).toBe('STUDENT');
@@ -80,33 +91,41 @@ describe('constraint dasar menolak data tidak valid', () => {
         client,
         '23514',
         `insert into users (identifier, name, password_hash, role)
-         values ('2210002', 'Dosen X', '$2b$12$contoh-hash', 'LECTURER')`,
+         values ($1, 'Dosen X', '$2b$12$contoh-hash', 'LECTURER')`,
+        [uniqueValue('NIM')],
       ),
     );
   });
 
   it('menolak identifier pengguna ganda (UNIQUE)', async () => {
     await withRollback(client, async () => {
+      const identifier = uniqueValue('NIM');
       await client.query(
         `insert into users (identifier, name, password_hash, role)
-         values ('2210003', 'Mahasiswa B', '$2b$12$contoh-hash', 'STUDENT')`,
+         values ($1, 'Mahasiswa B', '$2b$12$contoh-hash', 'STUDENT')`,
+        [identifier],
       );
       await expectSqlState(
         client,
         '23505',
         `insert into users (identifier, name, password_hash, role)
-         values ('2210003', 'Mahasiswa C', '$2b$12$contoh-hash', 'STUDENT')`,
+         values ($1, 'Mahasiswa C', '$2b$12$contoh-hash', 'STUDENT')`,
+        [identifier],
       );
     });
   });
 
   it('menolak dosen dengan kode ganda (UNIQUE)', async () => {
     await withRollback(client, async () => {
-      await client.query(`insert into lecturers (lecturer_code, name) values ('DSN-B', 'Dosen B')`);
+      const lecturerCode = uniqueValue('DSN');
+      await client.query(`insert into lecturers (lecturer_code, name) values ($1, 'Dosen B')`, [
+        lecturerCode,
+      ]);
       await expectSqlState(
         client,
         '23505',
-        `insert into lecturers (lecturer_code, name) values ('DSN-B', 'Dosen B lain')`,
+        `insert into lecturers (lecturer_code, name) values ($1, 'Dosen B lain')`,
+        [lecturerCode],
       );
     });
   });
@@ -124,7 +143,8 @@ describe('constraint dasar menolak data tidak valid', () => {
   it('menolak slot_no nol atau negatif (CHECK)', async () => {
     await withRollback(client, async () => {
       const lecturer = await client.query<{ id: string }>(
-        `insert into lecturers (lecturer_code, name) values ('DSN-C', 'Dosen C') returning id`,
+        `insert into lecturers (lecturer_code, name) values ($1, 'Dosen C') returning id`,
+        [uniqueValue('DSN')],
       );
       const lecturerId = lecturer.rows[0]?.id;
 
@@ -146,7 +166,8 @@ describe('constraint dasar menolak data tidak valid', () => {
   it('menolak slot ganda untuk dosen yang sama (PRIMARY KEY)', async () => {
     await withRollback(client, async () => {
       const lecturer = await client.query<{ id: string }>(
-        `insert into lecturers (lecturer_code, name) values ('DSN-D', 'Dosen D') returning id`,
+        `insert into lecturers (lecturer_code, name) values ($1, 'Dosen D') returning id`,
+        [uniqueValue('DSN')],
       );
       const lecturerId = lecturer.rows[0]?.id;
 
