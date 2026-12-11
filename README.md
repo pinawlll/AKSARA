@@ -9,10 +9,11 @@ Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, buk
 validasi UI.
 
 > **Status:** implementasi sedang berjalan. Workspace dan tooling selesai pada **T02**,
-> konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) pada **T03**, dan
-> scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**.
-> Fitur aplikasi (auth, pengajuan, kuota, approve) **belum ada**. Jangan menganggap
-> repository ini dapat didemokan sebelum tugas terkait selesai dan diverifikasi.
+> konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) pada **T03**,
+> scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**, dan
+> migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**. Fitur aplikasi
+> (auth, pengajuan, kuota, approve) **belum ada**. Jangan menganggap repository ini dapat
+> didemokan sebelum tugas terkait selesai dan diverifikasi.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -70,6 +71,8 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run test` | Vitest di setiap workspace (belum ada test file) |
 | `npm run verify` | lint + format check + typecheck + test |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
+| `npm run db:migrate --workspace server` | Terapkan migration ke database development |
+| `npm run db:migrate:test --workspace server` | Terapkan migration ke database test (wajib sebelum test integrasi) |
 
 Dokumen Markdown sengaja tidak diformat Prettier (lihat `.prettierignore`).
 
@@ -141,22 +144,26 @@ AKSARA/
 │       └── styles/global.css
 └── server/                # REST API (kerangka; auth/domain pada T09+)
     ├── package.json, tsconfig.json, tsconfig.build.json
+    ├── migrations/        # SQL migration terurut (0001 = users, lecturers, slots)
+    ├── tests/             # integration test Vitest (PostgreSQL nyata)
+    │   └── integration/schema.test.ts
     └── src/
         ├── app.ts, index.ts
         ├── config/env.ts
         ├── controllers/healthController.ts
         ├── services/healthService.ts
-        ├── db/ping.ts
+        ├── db/
+        │   ├── ping.ts        # verifikasi koneksi dev/test
+        │   ├── migrate.ts     # runner migration + checksum + advisory lock
+        │   └── migrate-cli.ts # npm run db:migrate[:test]
         ├── errors/ApiError.ts
         ├── middleware/errorHandler.ts
         ├── repositories/
         └── routes/
-        ├── config/env.ts  # loader + validasi environment
-        └── db/ping.ts     # verifikasi koneksi dev/test
 ```
 
-Folder `migrations/`, `seeds/`, `tests/`, `docs/evidence/`, dan `tests/e2e/` dibuat pada
-tugas terkait (T05–T07, T22–T28).
+Folder `seeds/` dibuat pada T07, `tests/e2e/` pada T28, dan bukti verifikasi
+disimpan di `docs/evidence/`.
 
 ## Konvensi kode
 
@@ -173,7 +180,8 @@ tugas terkait (T05–T07, T22–T28).
   `.env.example` hanya berisi placeholder. Password database hanya ada di `.env` lokal.
 - Role runtime `aksara_app` tidak memiliki hak DDL; pembuatan schema/tabel dilakukan
   melalui role migrasi pada T05–T06.
-- Belum ada autentikasi, endpoint, schema database, seed, atau akun demo. Jangan
-  menambahkan kredensial contoh yang dapat disalahgunakan.
+- Belum ada autentikasi, endpoint domain, seed, atau akun demo. Jangan menambahkan
+  kredensial contoh yang dapat disalahgunakan. Schema awal (`users`, `lecturers`,
+  `lecturer_slots`) baru dibuat pada T05; `applications`/`allocations` menyusul T06.
 - Belum ada hasil pengujian integritas kuota/concurrency; klaim tersebut hanya boleh
   dibuat setelah T25–T30 dengan PostgreSQL nyata dan bukti di `docs/evidence/`.

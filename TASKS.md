@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 4/36 tugas (11%).  
-**Tugas berikutnya:** T05.  
+**Progres implementasi & validasi (termasuk gate):** 5/36 tugas (14%).  
+**Tugas berikutnya:** T06.  
 **Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -44,7 +44,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 
 ### Fase 2 — Database relasional dan constraint
 
-- [ ] **T05 — Migration users, lecturers, lecturer_slots.** Dep: T03–T04. Terapkan PK/FK/UNIQUE/CHECK, index dan kolom sesuai arsitektur. Selesai jika migration berhasil di DB test kosong dan query membuktikan constraint dasar.
+- [x] **T05 — Migration users, lecturers, lecturer_slots.** Dep: T03–T04. Terapkan PK/FK/UNIQUE/CHECK, index dan kolom sesuai arsitektur. Selesai jika migration berhasil di DB test kosong dan query membuktikan constraint dasar.
 - [ ] **T06 — Migration applications dan allocations.** Dep: T05. Terapkan partial unique index, FK gabungan, unique student/slot/application, metadata reject/approve, status dasar OPEN/REJECTED. Selesai jika migration dan tes constraint awal lulus.
 - [ ] **T07 — Seed data demo dan fixture test.** Dep: T06. Buat akun Mahasiswa/Kaprodi fiktif dengan password hash, dosen A kuota 5/teralokasi 4, tiga calon mahasiswa berbeda, dosen lain dan kuota nol. Selesai jika fixture konsisten dan reset aman hanya untuk test; query menunjukkan 4/5.
 - [ ] **T08 — Review desain dan implementasi invariant DB (HUMAN REVIEW).** Dep: T05–T07. Tunjukkan ERD, migration, FK/UNIQUE dan alasan slot menjamin cap. Selesai jika pemilik proyek memahami dan menyetujui bukti constraint sebelum implementasi transaksi dilanjutkan.
@@ -332,6 +332,49 @@ Kendala/risiko:
   - Halaman React masih placeholder; login/dashboard tidak diklaim selesai (T11/T17).
   - Folder repositories baru berisi dokumentasi; implementasi query dimulai T05/T12.
 Tugas berikutnya: T05
+```
+
+### Log 06
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T05
+Status: DONE
+File berubah: server/migrations/0001_users_lecturers_slots.sql (baru),
+  server/src/db/migrate.ts (baru), server/src/db/migrate-cli.ts (baru),
+  server/tests/integration/schema.test.ts (baru), server/package.json,
+  server/tsconfig.json, docs/evidence/T05-schema.md (baru), README.md, TASKS.md
+Perintah/verifikasi aktual:
+  - pg_ctl start (PostgreSQL 17.12 lokal) lalu npm run db:ping --workspace server
+  - psql: hitung tabel non-sistem pada aksara_test -> 0 (kosong)
+  - npm run db:migrate:test --workspace server
+  - npm run db:migrate:test --workspace server (ulang, uji idempotensi)
+  - npm run db:migrate --workspace server (database development)
+  - psql: select nama/tipe constraint pada users, lecturers, lecturer_slots
+  - npm run typecheck --workspace server; npm test --workspace server
+  - npx prettier --write (3 file baru + package.json/tsconfig)
+  - npm run verify
+Hasil aktual (pass/fail):
+  - Sebelum migration: 0 tabel domain pada aksara_test.
+  - Migration pertama: APPLIED 0001_users_lecturers_slots.sql (test dan dev).
+  - Migration ulang: SKIP 0001 (idempotent), checksum terverifikasi.
+  - Constraint terbentuk: 13 baris (2 PK, 1 FK, 3 UNIQUE, 7 CHECK) pada tiga tabel.
+  - Test integrasi: 8/8 PASS. Role runtime aksara_app: DML diterima; INSERT role
+    LECTURER -> 23514, identifier ganda -> 23505, kode dosen ganda -> 23505,
+    slot tanpa dosen -> 23503, slot_no 0/-1 -> 23514, slot ganda -> 23505,
+    CREATE TABLE -> 42501 (tanpa DDL). Semua tulisan di-rollback.
+  - npm run verify: exit 0 (lint, format, typecheck server+client, test 8 passed).
+Bukti: docs/evidence/T05-schema.md (output aktual perintah dan tabel constraint).
+Persetujuan manusia: Tidak ada gate review pada T05; tidak diperlukan.
+Kendala/risiko:
+  - Test integrasi membutuhkan PostgreSQL lokal berjalan; jika server DB mati,
+    `npm test`/`npm run verify` gagal pada tahap test (bukan skip diam-diam).
+  - Migration runner memakai advisory lock dan checksum, tetapi belum ada rollback
+    otomatis (down migration); perbaikan schema dilakukan lewat migration baru.
+  - Grant DML dieksekusi hanya bila role aksara_app ada; environment lain perlu
+    menyesuaikan sendiri.
+Tugas berikutnya: T06
 ```
 
 ## 6. Catatan khusus untuk agent baru
