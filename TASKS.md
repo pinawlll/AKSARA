@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 2/36 tugas (6%).  
-**Tugas berikutnya:** T03 (menunggu PostgreSQL terpasang).  
+**Progres implementasi & validasi (termasuk gate):** 3/36 tugas (8%).  
+**Tugas berikutnya:** T04.  
 **Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -39,7 +39,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 ### Fase 1 — Setup dan fondasi
 
 - [x] **T02 — Inisialisasi repository/workspaces.** Dep: T01. Buat struktur client/server, package scripts, README awal, gitignore dan lockfile. Selesai jika dependency terpasang dan perintah dasar terdokumentasi, tanpa menghapus file konteks.
-- [ ] **T03 — Setup PostgreSQL dan konfigurasi.** Dep: T02. Siapkan env contoh, DB development dan DB test yang terisolasi; Docker opsional. Selesai jika koneksi keduanya terverifikasi dan tidak ada secret di repo.
+- [x] **T03 — Setup PostgreSQL dan konfigurasi.** Dep: T02. Siapkan env contoh, DB development dan DB test yang terisolasi; Docker opsional. Selesai jika koneksi keduanya terverifikasi dan tidak ada secret di repo.
 - [ ] **T04 — Scaffold client dan Express REST API.** Dep: T02–T03. Buat router, controller, service/repository folder, error handler dan `/api/v1/health`; siapkan Vite proxy. Selesai jika client build, API health 200 dan lint/typecheck awal lulus.
 
 ### Fase 2 — Database relasional dan constraint
@@ -233,6 +233,60 @@ Kendala/risiko:
     kredensial database tetap tidak pernah di-commit.
   - Nama repository di GitHub "AKSARA" (huruf kapital); tidak memengaruhi kode.
 Tugas berikutnya: T03 (menunggu PostgreSQL lokal terpasang).
+```
+
+### Log 04
+
+```text
+Tanggal/waktu: 2026-12-11
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T03
+Status: DONE
+File berubah: .env.example, server/package.json, server/src/config/env.ts,
+  server/src/db/ping.ts, README.md, TASKS.md; .env (lokal, tidak di-commit)
+Perintah/verifikasi aktual:
+  - Instalasi: unduh postgresql-17.12-4-windows-x64-binaries.zip resmi EDB
+    (368,4 MB, SHA256 A8CC32B7B87F849FE02F53A07A08F5F3FEA1941BD607D347F1454E0502806A08),
+    ekstrak ke %LOCALAPPDATA%\Programs\PostgreSQL\pgsql, initdb scram-sha-256,
+    data di %LOCALAPPDATA%\PostgreSQL\17\data, listen 127.0.0.1:5432.
+  - Role/DB: aksara_app (LOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE),
+    aksara_migrator (sama + pemilik DB), database aksara_dev & aksara_test
+    (template0, UTF8, owner aksara_migrator); REVOKE ALL ON DATABASE FROM PUBLIC,
+    GRANT CONNECT ke kedua role, REVOKE CREATE ON SCHEMA public FROM PUBLIC,
+    GRANT USAGE ON SCHEMA public TO aksara_app.
+  - npm run db:ping --workspace server
+  - verifikasi hak akses (script sementara di luar repo): CREATE TABLE sebagai
+    aksara_app, CREATE/DROP sebagai aksara_migrator, sisa tabel, atribut role,
+    owner database.
+  - npm run lint, npm run format:check, npm run typecheck, npm run test,
+    npm run verify
+  - git check-ignore -v .env; git status --porcelain
+Hasil aktual (pass/fail):
+  - db:ping: 4/4 OK — dev app aksara_app@aksara_dev, dev migration
+    aksara_migrator@aksara_dev, test app aksara_app@aksara_test, test migration
+    aksara_migrator@aksara_test. exit 0.
+  - Uji hak akses: 10/10 PASS — app role ditolak CREATE TABLE (SQLSTATE 42501)
+    pada dev dan test; migrator berhasil CREATE/DROP; 0 tabel tersisa; kedua role
+    non-superuser/non-createdb/non-createrole; owner kedua DB aksara_migrator.
+  - npm run verify: exit 0 (lint, format, typecheck, test).
+  - git: .env ter-ignore (aturan .gitignore baris 10) dan tidak muncul di status.
+Bukti: output perintah pada sesi 2026-12-11; README bagian "Database lokal".
+Persetujuan manusia: Pemilik proyek memilih pemasangan binaries portable EDB
+  (2026-12-11) setelah instalasi via winget gagal karena UAC tidak tersedia.
+Kendala/risiko:
+  - Instalasi winget gagal (ShellExecute installer failed: 1) dan percobaan
+    Start-Process -Verb RunAs dibatalkan UAC; dipakai binaries portable resmi EDB.
+    Password superuser dibuat acak dan disimpan di
+    %TEMP%\opencode\aksara-pg-super.txt (di luar repo); tidak pernah dicetak.
+  - Server PostgreSQL berjalan sebagai proses user, bukan Windows Service, dan
+    tidak auto-start saat boot; harus dijalankan manual dengan pg_ctl (didokumentasikan
+    di README). Pada sesi agent, server harus dijalankan di luar job shell agar
+    tidak ikut berhenti saat perintah selesai.
+  - Binaries EDB tidak menyediakan checksum publik pada halaman unduhan; integritas
+    diverifikasi dari HTTPS resmi, ukuran file, dan hash lokal yang dicatat di log ini.
+  - Bug awal db:ping (kolom current_user/current_database tampil undefined) ditemukan
+    oleh pengujian dan diperbaiki dengan alias eksplisit sebelum dinyatakan lulus.
+Tugas berikutnya: T04
 ```
 
 ## 6. Catatan khusus untuk agent baru

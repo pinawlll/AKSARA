@@ -8,8 +8,9 @@ pembimbing, serta membantu Kaprodi memvalidasi pengajuan dan mengatur kuota bimb
 Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, bukan oleh
 validasi UI.
 
-> **Status:** implementasi sedang berjalan. Workspace, tooling, dan konfigurasi dasar
-> selesai pada **T02**; fitur aplikasi (auth, pengajuan, kuota, approve) **belum ada**.
+> **Status:** implementasi sedang berjalan. Workspace dan tooling selesai pada **T02**,
+> konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) selesai pada
+> **T03**; fitur aplikasi (auth, pengajuan, kuota, approve) **belum ada**.
 > Jangan menganggap repository ini dapat didemokan sebelum tugas terkait selesai dan
 > diverifikasi.
 
@@ -31,7 +32,7 @@ dan dokumen berbeda, laporkan sebagai konflik; jangan mengubah requirement agar 
 | --- | --- |
 | Klien | React 19.3 + TypeScript 6.0 + Vite 8.4, React Router 7.18 |
 | REST API | Node.js 24.16 + Express 5.3 + TypeScript 6.0 (ESM, MVC) |
-| Database | PostgreSQL (belum terpasang di mesin pengembangan — lihat T03) |
+| Database | PostgreSQL 17.12 (binaries resmi EDB, dijalankan lokal sebagai proses user) |
 | Auth | bcrypt 6.0, JWT `jsonwebtoken` 9.0 (akses token di memory klien) |
 | Validasi | zod 4.6 |
 | Pengujian | Vitest 5.1, Supertest 7.3 (Playwright menyusul pada T28) |
@@ -43,7 +44,8 @@ acuan reproducible.
 ## Prasyarat
 
 - Node.js ≥ 20.19 (diuji pada v24.16.0) dan npm 11.
-- PostgreSQL lokal untuk tugas database (T03 dan seterusnya). Docker opsional.
+- PostgreSQL 17 lokal (lihat [Database lokal](#database-lokal)). Docker opsional, bukan
+  syarat; pengujian tetap memakai PostgreSQL nyata.
 
 ## Instalasi
 
@@ -62,11 +64,49 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run format` | Prettier menulis ulang format |
 | `npm run format:check` | Cek format tanpa mengubah file |
 | `npm run typecheck` | `tsc --noEmit` di setiap workspace (strict) |
-| `npm run test` | Vitest di setiap workspace (belum ada test file pada T02) |
+| `npm run test` | Vitest di setiap workspace (belum ada test file) |
 | `npm run verify` | lint + format check + typecheck + test |
+| `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 
 Script `dev` dan `build` untuk aplikasi ditambahkan pada **T04** (scaffold Express + Vite).
 Dokumen Markdown sengaja tidak diformat Prettier (lihat `.prettierignore`).
+
+## Database lokal
+
+Mesin pengembangan ini tidak mengizinkan elevasi (UAC), sehingga PostgreSQL 17.12
+dipasang dari **binaries resmi EDB** sebagai proses user, bukan Windows Service:
+
+| Item | Lokasi / nilai |
+| --- | --- |
+| Binaries | `%LOCALAPPDATA%\Programs\PostgreSQL\pgsql` |
+| Data | `%LOCALAPPDATA%\PostgreSQL\17\data` |
+| Log | `%LOCALAPPDATA%\PostgreSQL\17\server.log` |
+| Port / host | `5432` / `127.0.0.1` (hanya loopback) |
+| Autentikasi | `scram-sha-256` |
+| Database | `aksara_dev`, `aksara_test` (terpisah, owner `aksara_migrator`) |
+| Role runtime | `aksara_app` — login, tanpa DDL (`CREATE` ditolak dengan SQLSTATE 42501) |
+| Role migrasi | `aksara_migrator` — pemilik DB, dipakai script migration |
+
+Menjalankan dan menghentikan server (jalankan dari terminal pengguna):
+
+```powershell
+$PG = "$env:LOCALAPPDATA\Programs\PostgreSQL\pgsql"
+$DATA = "$env:LOCALAPPDATA\PostgreSQL\17\data"
+& "$PG\bin\pg_ctl.exe" -D $DATA -l "$env:LOCALAPPDATA\PostgreSQL\17\server.log" -o "-p 5432 -c listen_addresses=127.0.0.1" start
+& "$PG\bin\pg_ctl.exe" -D $DATA -m fast stop
+```
+
+Konfigurasi koneksi disimpan di `.env` (root, di-ignore git):
+
+```bash
+cp .env.example .env   # PowerShell: Copy-Item .env.example .env
+# isi password role, lalu:
+npm run db:ping --workspace server
+```
+
+Keterbatasan yang diketahui: server database **tidak** menyala otomatis saat Windows
+boot dan bukan Windows Service; jalankan perintah `pg_ctl start` di atas sebelum
+menjalankan test atau server API.
 
 ## Struktur repository
 
@@ -74,6 +114,7 @@ Dokumen Markdown sengaja tidak diformat Prettier (lihat `.prettierignore`).
 AKSARA/
 ├── REQUIREMENTS.md, ARCHITECTURE.md, RULES.md, TASKS.md
 ├── README.md
+├── .env.example           # placeholder, tanpa secret nyata
 ├── package.json           # npm workspaces + script orkestrasi
 ├── eslint.config.js, .prettierrc.json
 ├── client/                # React SPA (dasar; UI pada T04/T11)
@@ -82,6 +123,8 @@ AKSARA/
 └── server/                # REST API (dasar; app pada T04)
     ├── package.json, tsconfig.json
     └── src/
+        ├── config/env.ts  # loader + validasi environment
+        └── db/ping.ts     # verifikasi koneksi dev/test
 ```
 
 Folder `migrations/`, `seeds/`, `tests/`, `docs/evidence/`, dan `tests/e2e/` dibuat pada
@@ -98,7 +141,10 @@ tugas terkait (T05–T07, T22–T28).
 
 ## Keamanan dan keterbatasan saat ini
 
-- Tidak ada secret di repository. `.env` di-ignore; `.env.example` dibuat pada T03.
+- Tidak ada secret di repository. `.env` di-ignore dan terverifikasi tidak terlacak;
+  `.env.example` hanya berisi placeholder. Password database hanya ada di `.env` lokal.
+- Role runtime `aksara_app` tidak memiliki hak DDL; pembuatan schema/tabel dilakukan
+  melalui role migrasi pada T05–T06.
 - Belum ada autentikasi, endpoint, schema database, seed, atau akun demo. Jangan
   menambahkan kredensial contoh yang dapat disalahgunakan.
 - Belum ada hasil pengujian integritas kuota/concurrency; klaim tersebut hanya boleh
