@@ -11,6 +11,19 @@ dist-ssr/
 .env.*
 !.env.example
 
+# Kredensial & file rahasia
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets.*
+*.secret
+.npmrc
+.pgpass
+*.sqlite
+*.sqlite3
+
 # Test & coverage
 coverage/
 playwright-report/
