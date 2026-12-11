@@ -9,10 +9,10 @@ Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, buk
 validasi UI.
 
 > **Status:** implementasi sedang berjalan. Workspace dan tooling selesai pada **T02**,
-> konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) selesai pada
-> **T03**; fitur aplikasi (auth, pengajuan, kuota, approve) **belum ada**.
-> Jangan menganggap repository ini dapat didemokan sebelum tugas terkait selesai dan
-> diverifikasi.
+> konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) pada **T03**, dan
+> scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**.
+> Fitur aplikasi (auth, pengajuan, kuota, approve) **belum ada**. Jangan menganggap
+> repository ini dapat didemokan sebelum tugas terkait selesai dan diverifikasi.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -59,6 +59,9 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 
 | Perintah | Fungsi |
 | --- | --- |
+| `npm run dev` | API (`tsx watch`, port 3000) + Vite (port 5173) bersamaan |
+| `npm run build` | Build server (`tsc` → `dist/`) dan client (`vite build`) |
+| `npm run start` | Jalankan API hasil build (`server/dist/index.js`) |
 | `npm run lint` | ESLint untuk seluruh workspace |
 | `npm run lint:fix` | ESLint dengan auto-fix |
 | `npm run format` | Prettier menulis ulang format |
@@ -68,8 +71,19 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run verify` | lint + format check + typecheck + test |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 
-Script `dev` dan `build` untuk aplikasi ditambahkan pada **T04** (scaffold Express + Vite).
 Dokumen Markdown sengaja tidak diformat Prettier (lihat `.prettierignore`).
+
+## Menjalankan aplikasi
+
+```bash
+npm run dev   # API: http://localhost:3000/api/v1 — Web: http://localhost:5173
+```
+
+Gunakan `http://localhost:5173` (bukan `127.0.0.1`) untuk Vite; development memakai
+proxy `/api` ke Express sehingga origin konsisten dan CORS tidak dibutuhkan di browser.
+Health check API: `GET /api/v1/health` → `200 {"data":{"status":"ok"}}`. Route tak dikenal
+memakai format `{"error":{"code":"NOT_FOUND","message":"..."}}`. Kode produk lain
+(`QUOTA_FULL`, dll.) ditambahkan pada tugas terkait.
 
 ## Database lokal
 
@@ -117,12 +131,26 @@ AKSARA/
 ├── .env.example           # placeholder, tanpa secret nyata
 ├── package.json           # npm workspaces + script orkestrasi
 ├── eslint.config.js, .prettierrc.json
-├── client/                # React SPA (dasar; UI pada T04/T11)
+├── client/                # React SPA (kerangka; halaman pada T11/T17)
+│   ├── index.html
+│   ├── vite.config.ts     # proxy /api → 127.0.0.1:3000
 │   ├── package.json, tsconfig.json
 │   └── src/
-└── server/                # REST API (dasar; app pada T04)
-    ├── package.json, tsconfig.json
+│       ├── main.tsx, App.tsx
+│       ├── config/branding.ts
+│       └── styles/global.css
+└── server/                # REST API (kerangka; auth/domain pada T09+)
+    ├── package.json, tsconfig.json, tsconfig.build.json
     └── src/
+        ├── app.ts, index.ts
+        ├── config/env.ts
+        ├── controllers/healthController.ts
+        ├── services/healthService.ts
+        ├── db/ping.ts
+        ├── errors/ApiError.ts
+        ├── middleware/errorHandler.ts
+        ├── repositories/
+        └── routes/
         ├── config/env.ts  # loader + validasi environment
         └── db/ping.ts     # verifikasi koneksi dev/test
 ```

@@ -14,6 +14,7 @@ const envSchema = z.object({
   DATABASE_URL_MIGRATION: z.string().url(),
   TEST_DATABASE_URL: z.string().url(),
   TEST_DATABASE_URL_MIGRATION: z.string().url(),
+  CORS_ORIGIN: z.string().default('http://localhost:5173'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -29,3 +30,8 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+/** Daftar origin yang diizinkan CORS, dipisahkan koma pada `CORS_ORIGIN`. */
+export const corsOrigins = env.CORS_ORIGIN.split(',')
+  .map((origin) => origin.trim())
+  .filter((origin) => origin.length > 0);

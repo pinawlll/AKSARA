@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 3/36 tugas (8%).  
-**Tugas berikutnya:** T04.  
+**Progres implementasi & validasi (termasuk gate):** 4/36 tugas (11%).  
+**Tugas berikutnya:** T05.  
 **Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -40,7 +40,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 
 - [x] **T02 — Inisialisasi repository/workspaces.** Dep: T01. Buat struktur client/server, package scripts, README awal, gitignore dan lockfile. Selesai jika dependency terpasang dan perintah dasar terdokumentasi, tanpa menghapus file konteks.
 - [x] **T03 — Setup PostgreSQL dan konfigurasi.** Dep: T02. Siapkan env contoh, DB development dan DB test yang terisolasi; Docker opsional. Selesai jika koneksi keduanya terverifikasi dan tidak ada secret di repo.
-- [ ] **T04 — Scaffold client dan Express REST API.** Dep: T02–T03. Buat router, controller, service/repository folder, error handler dan `/api/v1/health`; siapkan Vite proxy. Selesai jika client build, API health 200 dan lint/typecheck awal lulus.
+- [x] **T04 — Scaffold client dan Express REST API.** Dep: T02–T03. Buat router, controller, service/repository folder, error handler dan `/api/v1/health`; siapkan Vite proxy. Selesai jika client build, API health 200 dan lint/typecheck awal lulus.
 
 ### Fase 2 — Database relasional dan constraint
 
@@ -287,6 +287,51 @@ Kendala/risiko:
   - Bug awal db:ping (kolom current_user/current_database tampil undefined) ditemukan
     oleh pengujian dan diperbaiki dengan alias eksplisit sebelum dinyatakan lulus.
 Tugas berikutnya: T04
+```
+
+### Log 05
+
+```text
+Tanggal/waktu: 2026-12-11
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T04
+Status: DONE
+File berubah: server/src/{app.ts,index.ts,errors/ApiError.ts,middleware/errorHandler.ts,
+  routes/index.ts,routes/health.ts,controllers/healthController.ts,
+  services/healthService.ts,repositories/README.md,config/env.ts}, server tsconfig.build.json,
+  client/{index.html,vite.config.ts}, client/src/{main.tsx,App.tsx,config/branding.ts,
+  styles/global.css}, client/tsconfig.json, .env.example, package.json,
+  package-lock.json, README.md, TASKS.md; hapus client/src/main.ts (placeholder T02)
+Perintah/verifikasi aktual:
+  - npm install -D concurrently (root)
+  - npm run typecheck / lint / format:check (setelah prettier --write pada 2 file)
+  - npm run build  (tsc -p tsconfig.build.json; tsc --noEmit && vite build)
+  - node dist/index.js + curl /api/v1/health, /api/v1/tidak-ada, curl -I (header)
+  - npm run dev (concurrently) + curl http://localhost:5173/ dan
+    http://localhost:5173/api/v1/health
+  - npm run verify; git status --porcelain
+Hasil aktual (pass/fail):
+  - GET /api/v1/health -> 200 {"data":{"status":"ok"}}
+  - GET /api/v1/tidak-ada -> 404 {"error":{"code":"NOT_FOUND",
+    "message":"Endpoint tidak ditemukan."}}
+  - Header: X-Content-Type-Options: nosniff; tidak ada X-Powered-By (helmet,
+    app.disable('x-powered-by')).
+  - Vite dev: GET http://localhost:5173/ -> 200; proxy /api/v1/health -> 200
+    {"data":{"status":"ok"}} (origin konsisten, tanpa CORS browser).
+  - Build: server dist/ dan client dist/ terbentuk; 17 modul client,
+    index-*.js 219,69 kB (gzip 68,80 kB).
+  - npm run verify: exit 0; npm run build: exit 0.
+Bukti: output perintah pada sesi 2026-12-11; README bagian "Menjalankan aplikasi".
+Persetujuan manusia: Rencana T04 dan penambahan dependency dev `concurrently`
+  disetujui pemilik proyek 2026-12-11.
+Kendala/risiko:
+  - Vite dev server hanya merespons pada host `localhost`; `http://127.0.0.1:5173`
+    memberi HTTP 000 pada uji ini. README mengarahkan memakai http://localhost:5173.
+  - Percobaan pertama Start-Process gagal karena stdout/stderr diarahkan ke file yang
+    sama (batasan PowerShell, bukan bug aplikasi); diulang dengan file terpisah.
+  - Halaman React masih placeholder; login/dashboard tidak diklaim selesai (T11/T17).
+  - Folder repositories baru berisi dokumentasi; implementasi query dimulai T05/T12.
+Tugas berikutnya: T05
 ```
 
 ## 6. Catatan khusus untuk agent baru

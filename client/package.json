@@ -5,6 +5,9 @@
   "description": "Klien web Aksara (React + TypeScript + Vite)",
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
