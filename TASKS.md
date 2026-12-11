@@ -13,9 +13,9 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 10/36 tugas (28%).  
-**Tugas berikutnya:** T11.  
-**Writer aktif:** OpenCode (`oc/deepseek-v4.1-flash-free`).  
+**Progres implementasi & validasi (termasuk gate):** 12/36 tugas (33%).
+**Tugas berikutnya:** T13.
+**Writer aktif:** Hermes Agent.
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
 ## 2. W5HH proyek
@@ -53,11 +53,11 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 
 - [x] **T09 — Implementasi login/auth.** Dep: T04–T08. Implementasikan login, JWT TTL, bcrypt, `/auth/me`, validasi dan rate limit. Selesai jika login valid/invalid, expiry dan token invalid teruji.
 - [x] **T10 — RBAC dan ownership guard.** Dep: T09. Middleware STUDENT/KAPRODI, cek role aktual, helper ownership dan error mapping. Selesai jika tes 401/403 dan isolasi identitas lulus; cek kepemilikan endpoint aktual di T22.
-- [ ] **T11 — Halaman login dan layout peran.** Dep: T09–T10. Buat auth state memory, router guard, navigasi role, logout, loading/error. Selesai jika uji login dua peran, logout dan refresh sesuai kontrak; tidak menyimpan token di browser storage.
+- [x] **T11 — Halaman login dan layout peran.** Dep: T09–T10. Buat auth state memory, router guard, navigasi role, logout, loading/error. Selesai jika uji login dua peran, logout dan refresh sesuai kontrak; tidak menyimpan token di browser storage.
 
 ### Fase 4 — Core features (70% scaffolding + business logic)
 
-- [ ] **T12 — API baca dosen dan kuota.** Dep: T08–T10. Hitung kapasitas/terpakai/sisa dari slot/alokasi termasuk nol slot, tanpa counter duplikat. Selesai jika FR-03 teruji untuk 4/5, 5/5, 0/0.
+- [x] **T12 — API baca dosen dan kuota.** Dep: T08–T10. Hitung kapasitas/terpakai/sisa dari slot/alokasi termasuk nol slot, tanpa counter duplikat. Selesai jika FR-03 teruji untuk 4/5, 5/5, 0/0.
 - [ ] **T13 — Service/API pembuatan dan perubahan dosen/kuota.** Dep: T12. Buat helper transaksi, tambah/edit dosen, set capacity dengan lock lecturer; tambah/hapus slot kosong atomik. Selesai jika tambah/kurang, batas 0–1000, kode dosen duplikat, dan penurunan di bawah terpakai teruji.
 - [ ] **T14 — API submit pengajuan.** Dep: T10,T12. Validasi judul/ringkasan/dosen, identity dari auth, insert OPEN, mapping unique active. Selesai jika submit PENDING, input salah, dosen tidak ada, duplikasi dan kondisi dosen penuh teruji.
 - [ ] **T15 — API riwayat dan review pengajuan.** Dep: T14. Implementasikan query status terpusat, riwayat sendiri, daftar/detail Kaprodi, filter dan pagination. Selesai jika status turunan, akses milik sendiri dan pembatasan role teruji.
@@ -575,6 +575,82 @@ Kendala/risiko:
     dipakai pada T14-T16. Verifikasi kepemilikan endpoint aktual di T22 (TC02).
   - Endpoint uji RBAC hanya ada di file test, tidak diekspos produksi.
 Tugas berikutnya: T11
+```
+
+### Log 12
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: Hermes Agent
+ID tugas: T11
+Status: DONE
+File berubah: client/package.json, client/tsconfig.json, package-lock.json,
+  client/src/{App.tsx,main.tsx,styles/global.css,app/routes.tsx,
+  components/AppLayout.tsx,features/auth/{AuthContext.tsx,RequireAuth.tsx,
+  RequireRole.tsx,roles.ts},pages/{LoginPage.tsx,NotFoundPage.tsx,
+  StudentDashboard.tsx,KaprodiDashboard.tsx},services/api.ts,types/auth.ts},
+  client/tests/{auth-ui.test.tsx,setup.ts}, client/vitest.config.ts,
+  README.md, docs/evidence/T11-auth-ui.md, TASKS.md
+Perintah/verifikasi aktual:
+  - npm test --workspace client
+  - npm run verify (percobaan pertama gagal pada format:check karena 8 file UI/test)
+  - npx prettier --write pada 8 file yang dilaporkan
+  - npm run verify && npm run build
+Hasil aktual:
+  - Client test: 1 file, 10/10 lulus; menguji login dua role, error/loading,
+    guard role, logout, remount sebagai simulasi refresh, dan storage browser kosong.
+  - Verifikasi akhir: ESLint dan Prettier lulus; typecheck server dan client lulus;
+    test server 6 file/40 lulus; test client 1 file/10 lulus.
+  - Build server dan client lulus; Vite mentransformasi 36 modul.
+  - Token disimpan di state React, bukan localStorage/sessionStorage/cookie.
+Bukti: docs/evidence/T11-auth-ui.md; output aktual npm run verify dan npm run build
+  pada sesi 2026-12-12.
+Persetujuan manusia: Tidak ada gate review untuk T11; gate transaksi/keamanan proyek
+  tetap pada T21 dan tidak diklaim selesai.
+Kendala/risiko:
+  - Test UI menggunakan fetch mock; browser E2E API live belum dilakukan dan
+    dijadwalkan pada T28. Test API PostgreSQL nyata tetap lulus pada suite server.
+  - Logout membersihkan sesi klien; JWT yang sudah diterbitkan tetap berlaku sampai
+    expiry 15 menit sesuai kontrak MVP.
+Tugas berikutnya: T12 (menunggu konfirmasi pemilik proyek sebelum mulai).
+```
+
+### Log 13
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: Hermes Agent
+ID tugas: T12
+Status: DONE
+File berubah: server/src/models/lecturer.ts (baru),
+  server/src/repositories/lecturerRepository.ts (baru),
+  server/src/services/lecturerService.ts (baru),
+  server/src/controllers/lecturerController.ts (baru),
+  server/src/routes/lecturers.ts (baru), server/src/routes/index.ts,
+  server/tests/integration/lecturers.test.ts (baru), README.md,
+  docs/evidence/T12-lecturers.md (baru), TASKS.md
+Perintah/verifikasi aktual:
+  - npm test --workspace server -- tests/integration/lecturers.test.ts (RED)
+  - npm test --workspace server -- tests/integration/lecturers.test.ts (GREEN)
+  - npx prettier --write pada file implementasi dan test T12
+  - npm run verify && npm run build
+Hasil aktual:
+  - RED: 3/3 test gagal karena GET /api/v1/lecturers belum ada (404, ekspektasi
+    401 tanpa token dan 200 dengan token).
+  - GREEN fokus: 1 file, 3/3 test lulus terhadap PostgreSQL test nyata.
+  - Tes: tanpa token 401; role STUDENT dan KAPRODI dapat membaca daftar;
+    dosen A 4/5 menghasilkan sisa 1; dosen tanpa slot 0/0 tetap tampil; setelah
+    satu alokasi fixture test, dosen A menjadi 5/5 dengan sisa 0.
+  - Verifikasi akhir: ESLint, Prettier, typecheck server/client lulus; server
+    7 file/43 test lulus; client 1 file/10 test lulus; build server/client lulus.
+Bukti: docs/evidence/T12-lecturers.md.
+Persetujuan manusia: Tidak ada gate review khusus T12; persetujuan invariant schema
+  pada T08 sudah tercatat. Gate review T21 tetap belum diselesaikan.
+Kendala/risiko:
+  - Perubahan allocation untuk skenario 5/5 hanya fixture database test; route GET
+    tetap read-only. Browser/UI integration daftar dosen belum dilakukan.
+  - API mengembalikan `remaining`; status tersedia/penuh dapat diturunkan darinya.
+Tugas berikutnya: T13 (menunggu konfirmasi pemilik proyek sebelum mulai).
 ```
 
 ## 6. Catatan khusus untuk agent baru

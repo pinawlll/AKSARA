@@ -8,16 +8,17 @@ pembimbing, serta membantu Kaprodi memvalidasi pengajuan dan mengatur kuota bimb
 Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, bukan oleh
 validasi UI.
 
-> **Status:** implementasi sedang berjalan. Workspace dan tooling selesai pada **T02**,
+> **Status:** implementasi berjalan. Workspace dan tooling selesai pada **T02**,
 > konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) pada **T03**,
 > scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**,
 > migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**,
 > migration pengajuan/alokasi dengan constraint kuota pada **T06**, seed data
 > demo (akun fiktif, Dosen A 4/5) pada **T07**, gate review invariant DB pada
-> **T08**, dan API autentikasi login/JWT pada **T09** serta RBAC/ownership guard
-> pada **T10**. Fitur pengajuan, kuota, dan approve **belum ada**; UI login baru
-> dikerjakan pada T11. Jangan menganggap repository ini dapat didemokan sebelum
-> tugas terkait selesai dan diverifikasi.
+> **T08**, API autentikasi login/JWT pada **T09**, RBAC/ownership guard pada
+> **T10**, UI login, sesi memory dan guard role pada **T11**, serta `GET /lecturers`
+> dengan kuota dari database pada **T12**. API pengelolaan dosen/kuota dan fitur
+> pengajuan/review/alokasi masih belum selesai (T13–T20). Bukti: `docs/evidence/T11-auth-ui.md`
+> dan `docs/evidence/T12-lecturers.md`.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -40,7 +41,7 @@ dan dokumen berbeda, laporkan sebagai konflik; jangan mengubah requirement agar 
 | Database | PostgreSQL 17.12 (binaries resmi EDB, dijalankan lokal sebagai proses user) |
 | Auth | bcrypt 6.0, JWT `jsonwebtoken` 9.0 (akses token di memory klien) |
 | Validasi | zod 4.6 |
-| Pengujian | Vitest 5.1, Supertest 7.3 (Playwright menyusul pada T28) |
+| Pengujian | Vitest 5.1, Testing Library 16.3, Supertest 7.3 (Playwright menyusul pada T28) |
 | Tooling | npm workspaces, ESLint 9 (flat config), Prettier 3 |
 
 Versi di atas adalah hasil `npm ls` setelah instalasi nyata; `package-lock.json` adalah
@@ -72,7 +73,7 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run format` | Prettier menulis ulang format |
 | `npm run format:check` | Cek format tanpa mengubah file |
 | `npm run typecheck` | `tsc --noEmit` di setiap workspace (strict) |
-| `npm run test` | Vitest di setiap workspace (40 test server) |
+| `npm run test` | Vitest di setiap workspace (43 test server + 10 test client) |
 | `npm run verify` | lint + format check + typecheck + test |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 | `npm run db:migrate --workspace server` | Terapkan migration ke database development |
@@ -108,8 +109,21 @@ curl http://localhost:3000/api/v1/auth/me -H "Authorization: Bearer <accessToken
 ```
 
 Token JWT HS256 berlaku 15 menit; role selalu dibaca ulang dari database. Percobaan
-login gagal dibatasi 10 kali per 15 menit per IP (429). UI belum memakai API ini
-sampai T11.
+login gagal dibatasi 10 kali per 15 menit per IP (429). UI login T11 menggunakan endpoint
+ini; access token hanya berada di state React, logout menghapus sesi dari memori dan tidak
+mencabut token di server. Refresh halaman meminta login ulang. Test UI saat ini memakai
+fetch mock; browser E2E dijadwalkan pada T28.
+
+API baca dosen dan kuota (T12):
+
+```bash
+curl http://localhost:3000/api/v1/lecturers -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+Endpoint ini memerlukan bearer token dan tersedia untuk role STUDENT maupun KAPRODI.
+Setiap elemen `data` memuat `id`, `lecturerCode`, `name`, `capacity`, `allocated`, dan
+`remaining`. Kapasitas dihitung dari jumlah `lecturer_slots`, alokasi dari jumlah
+`allocations`, dan dosen tanpa slot tetap dikembalikan dengan kuota 0/0/0.
 
 ## Database lokal
 
@@ -179,27 +193,35 @@ AKSARA/
 ├── .env.example           # placeholder, tanpa secret nyata
 ├── package.json           # npm workspaces + script orkestrasi
 ├── eslint.config.js, .prettierrc.json
-├── client/                # React SPA (kerangka; halaman pada T11/T17)
+├── client/                # React SPA (auth UI T11; fitur domain UI T17+)
 │   ├── index.html
 │   ├── vite.config.ts     # proxy /api → 127.0.0.1:3000
 │   ├── package.json, tsconfig.json
-│   └── src/
-│       ├── main.tsx, App.tsx
-│       ├── config/branding.ts
-│       └── styles/global.css
-└── server/                # REST API (kerangka; auth/domain pada T09+)
+│   ├── src/
+│   │   ├── main.tsx, App.tsx
+│   │   ├── app/routes.tsx
+│   │   ├── components/AppLayout.tsx
+│   │   ├── features/auth/ # auth context dan route guards
+│   │   ├── pages/        # login, dashboard mahasiswa/Kaprodi, 404
+│   │   ├── services/api.ts
+│   │   ├── types/auth.ts
+│   │   ├── config/branding.ts
+│   │   └── styles/global.css
+│   ├── tests/             # auth UI test (Vitest + Testing Library)
+│   └── vitest.config.ts
+└── server/                # API auth T09/T10, baca kuota T12, fitur berikutnya T13+
     ├── package.json, tsconfig.json, tsconfig.build.json
     ├── migrations/        # SQL migration terurut (0001 skema dasar, 0002 pengajuan/alokasi)
     ├── tests/             # integration test Vitest (PostgreSQL nyata, berurutan)
     │   ├── helpers/testDatabase.ts
-    │   ├── integration/{schema,applications,seed,auth,rbac}.test.ts
+    │   ├── integration/{schema,applications,seed,auth,rbac,lecturers}.test.ts
     │   └── unit/ownership.test.ts
     ├── vitest.config.ts
     └── src/
         ├── app.ts, index.ts
         ├── config/env.ts
-        ├── controllers/{healthController,authController}.ts
-        ├── services/{healthService,authService}.ts
+        ├── controllers/{healthController,authController,lecturerController}.ts
+        ├── services/{healthService,authService,lecturerService}.ts
         ├── db/
         │   ├── ping.ts        # verifikasi koneksi dev/test
         │   ├── pool.ts        # pool runtime (dev/test)
@@ -209,11 +231,11 @@ AKSARA/
         │   └── seed-cli.ts    # npm run db:seed / db:reset:test
         ├── errors/ApiError.ts
         ├── middleware/{errorHandler,authenticate,authorize}.ts
-        ├── models/user.ts
-        ├── repositories/userRepository.ts
+        ├── models/{user,lecturer}.ts
+        ├── repositories/{userRepository,lecturerRepository}.ts
         ├── services/ownership.ts
         ├── types/express.d.ts
-        └── routes/{index,health,auth}.ts
+        └── routes/{index,health,auth,lecturers}.ts
 ```
 
 Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
@@ -237,8 +259,10 @@ Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
   melalui role migrasi pada T05–T06.
 - API autentikasi T09 sudah ada: login bcrypt + JWT HS256 15 menit, `/auth/me`, dan
   rate limit login. Role dibaca ulang dari database. RBAC (`requireRole`) dan helper
-  kepemilikan pengajuan (404 untuk data mahasiswa lain) tersedia sejak T10; endpoint
-  domain yang memakainya menyusul T12–T16. UI login belum ada (T11). Akun demo fiktif
-  hanya untuk lokal/demo.
+  kepemilikan pengajuan (404 untuk data mahasiswa lain) tersedia sejak T10. `GET /lecturers`
+  pada T12 mewajibkan autentikasi dan tersedia bagi kedua role; endpoint pengajuan yang
+  memakai ownership guard menyusul pada T14–T16. UI login, guard role, logout dan sesi memory
+  selesai pada T11; token tidak disimpan di browser storage. Akun demo fiktif hanya
+  untuk lokal/demo.
 - Belum ada hasil pengujian integritas kuota/concurrency; klaim tersebut hanya boleh
   dibuat setelah T25–T30 dengan PostgreSQL nyata dan bukti di `docs/evidence/`.
