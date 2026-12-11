@@ -203,6 +203,38 @@ Kendala/risiko:
 Tugas berikutnya: T03 (butuh PostgreSQL lokal) atau T04 setelah T03.
 ```
 
+### Log 03
+
+```text
+Tanggal/waktu: 2026-12-11
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: — (langkah operasional non-backlog: publikasi repository GitHub)
+Status: DONE
+File berubah: .gitignore (pola file kredensial), TASKS.md (entri log ini)
+Perintah/verifikasi aktual:
+  - git ls-remote https://github.com/pinawlll/AKSARA.git  -> kosong (repo ada, belum berisi ref)
+  - git remote add origin https://github.com/pinawlll/AKSARA.git
+  - git push -u origin main
+  - git ls-remote origin; git rev-parse HEAD; git status -sb
+  - git ls-tree -r --name-only origin/main (bandingkan dengan git ls-files)
+Hasil aktual:
+  - Remote HEAD = 9fb119760f1b146ba1c067d4b9a342980b181f04, sama dengan HEAD lokal.
+  - 18 file lokal = 18 file remote; hanya branch main; working tree bersih
+    (main...origin/main tanpa ahead/behind).
+  - Repository dibuat PUBLIK atas permintaan pemilik proyek (semula direncanakan
+    private). Tidak ada pengubahan visibilitas oleh agent.
+Bukti: output git ls-remote dan ls-tree pada sesi 2026-12-11.
+Persetujuan manusia: Pemilik proyek meminta repository publik dan memberikan URL
+  https://github.com/pinawlll/AKSARA.git pada 2026-12-11.
+Kendala/risiko:
+  - Karena publik, seluruh dokumen, riwayat commit, dan nanti kode dapat dibaca
+    siapa pun. Pemindaian rahasia dilakukan sebelum push (tidak ditemukan
+    kredensial/token/.env/private key), tetapi T03 wajib memastikan .env dan
+    kredensial database tetap tidak pernah di-commit.
+  - Nama repository di GitHub "AKSARA" (huruf kapital); tidak memengaruhi kode.
+Tugas berikutnya: T03 (menunggu PostgreSQL lokal terpasang).
+```
+
 ## 6. Catatan khusus untuk agent baru
 
 Tidak perlu mengetahui percakapan dari agent sebelumnya. Empat dokumen ini dan log repository adalah konteks bersama. Jangan mengulang pekerjaan yang sudah terverifikasi tanpa alasan. Jika file/bukti yang disebutkan tidak ditemukan, laporkan dan verifikasi ulang sebelum melanjutkan. Setelah semua checkbox benar-benar selesai, tetap tampilkan bukti tes dan keterbatasan proyek; persentase 100% bukan pengganti bukti integritas sistem.
