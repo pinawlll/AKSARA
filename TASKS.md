@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 32/36 tugas (89%).
-**Tugas berikutnya:** T33 (menunggu konfirmasi pemilik proyek sebelum mulai).
+**Progres implementasi & validasi (termasuk gate):** 33/36 tugas (92%).
+**Tugas berikutnya:** T34 (menunggu konfirmasi pemilik proyek sebelum mulai).
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -88,7 +88,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 
 - [x] **T31 — Rapikan README dan instruksi setup/test.** Dep: T29–T30. Dokumentasikan prasyarat, env, instalasi, migration/seed, akun demo fiktif, run, test, concurrency runner dan keterbatasan. Selesai jika setup ulang dapat diikuti pada environment bersih atau keterbatasan verifikasi diselesaikan.
 - [x] **T32 — Dokumentasi bukti dan traceability.** Dep: T30–T31. Simpan bukti tes, FR/NFR mapping, ringkasan arsitektur/ERD dan catatan 30% Hard Problem. Selesai jika klaim dapat ditelusuri ke output nyata; tidak ada secret.
-- [ ] **T33 — Siapkan skenario demo ekstrem.** Dep: T32. Siapkan fixture 4/5, tiga mahasiswa dan runner, demonstrasikan 1 sukses/2 gagal, SQL akhir, rollback dan alasan constraint. Selesai jika dry run berhasil; bukan hanya happy path.
+- [x] **T33 — Siapkan skenario demo ekstrem.** Dep: T32. Siapkan fixture 4/5, tiga mahasiswa dan runner, demonstrasikan 1 sukses/2 gagal, SQL akhir, rollback dan alasan constraint. Selesai jika dry run berhasil; bukan hanya happy path.
 - [ ] **T34 — Final regression dan repository hygiene.** Dep: T31–T33. Jalankan seluruh suite dan build akhir, cek git diff/status, empat Markdown di root, lockfile, migration, seed, README dan evidence. Selesai jika deliverables lengkap dan tidak ada regresi.
 - [ ] **T35 — Review kesiapan presentasi dan rilis (HUMAN REVIEW).** Dep: T34. Pemilik proyek memeriksa demo, memahami arsitektur dan mekanisme 30% serta menyetujui kesiapan. Selesai jika persetujuan nyata tercatat; perbaikan wajib ditangani sebelum gate dicentang.
 - [ ] **T36 — Handoff final.** Dep: T35. Catat status akhir seluruh tes, file, keterbatasan, cara menjalankan dan langkah demo. Selesai jika repository siap diserahkan, progress dihitung ulang dan tidak ada klaim pekerjaan yang belum dilakukan. Push/publikasi hanya jika pemilik proyek mengizinkan.
@@ -994,6 +994,50 @@ Bukti: docs/TRACEABILITY.md, docs/evidence/T32-traceability.md.
 Batas: peta menunjukkan lokasi implementasi/bukti, bukan klaim coverage 100%;
   sebagian bukti manual dan terikat tanggal eksekusi; tidak memakai mesin kedua.
 Tugas berikutnya: T33 (menunggu konfirmasi pemilik proyek sebelum mulai).
+```
+
+### Log 26 — T33
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T33
+Status: DONE
+File berubah: server/scripts/extreme-demo.ts (baru), server/package.json
+  (script demo:extreme), docs/evidence/T33-extreme-demo.md (baru),
+  docs/evidence/T33-extreme-demo-output.txt (baru),
+  docs/evidence/T33-rollback-output.txt (baru), README.md,
+  docs/TRACEABILITY.md, TASKS.md. Tidak ada perubahan logika produksi.
+Perintah/verifikasi aktual:
+  - npm run db:reset:test --workspace server -> seed 8 pengguna, 3 dosen,
+    8 slot, 7 pengajuan, 4 alokasi.
+  - NODE_ENV=test npm run demo:extreme --workspace server -> exit 0.
+    Seed DSN-A: capacity=5 allocated=4 pending=3.
+    Tiga approve paralel (barrier): 2201 -> 200; 2202 -> 409 QUOTA_FULL;
+    2203 -> 409 QUOTA_FULL.
+    SQL setelah: capacity=5 allocated=5 pending=2 distinct_slots=5
+    duplicate_students=0; alokasi slot 1-5.
+    Insert slot 6 -> 23503 allocations_slot_fk; insert slot 1 ->
+    23505 allocations_slot_unique; keduanya rollback dan state tetap
+    (stateUnchanged=true).
+  - npm test --workspace server -- --run tests/integration/atomicRollback.test.ts
+    -> 1 file, 5/5 PASS (rollback paksa).
+  - npm run typecheck --workspace server -> lulus.
+  - npm run verify -> lulus; lint, format check, typecheck; server 82/82,
+    client 18/18.
+  - npm run db:reset:test --workspace server setelah demo -> seed bersih.
+Hasil aktual:
+  - Skrip demo ekstrem baru dapat dijalankan ulang, memakai seed fiktif dan
+    hanya database *_test (guard NODE_ENV + nama database + pool yang sama).
+  - Skrip melakukan assertion; jika respons/SQL/constraint tidak sesuai,
+    proses gagal dengan exit code 1.
+  - README menambahkan perintah demo:extreme, ringkasan skenario, dan struktur
+    scripts; TRACEABILITY menambahkan bukti T33 pada catatan hard problem,
+    indeks evidence, dan verifikasi terakhir.
+Bukti: docs/evidence/T33-extreme-demo.md beserta dua file output mentah.
+Batas: demo memakai DB test dan seed fiktif; rollback disimulasikan lewat
+  trigger khusus DB test (T27); hasil terikat PostgreSQL lokal ini.
+Tugas berikutnya: T34 (menunggu konfirmasi pemilik proyek sebelum mulai).
 ```
 
 ## 6. Catatan khusus untuk agent baru

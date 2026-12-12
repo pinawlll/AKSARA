@@ -109,6 +109,7 @@ Skenario wajib (`REQUIREMENTS.md` §8): Dosen A kuota 5, sudah 4 mahasiswa, 3 pe
 | Mekanisme | Lock row pengajuan lalu row dosen (urutan tetap), query slot bebas setelah lock, insert alokasi + metadata dalam satu transaksi | `server/src/services/applicationService.ts` |
 | 20 putaran | Setiap putaran 1×200 + 2×409 `QUOTA_FULL`; `capacity=5 allocated=5 pending=2 duplicate_students=0 distinct_slots=5`; fixture cleanup terverifikasi | `docs/evidence/T25-concurrency-results.md`, `T25-concurrency-runner-output.txt` |
 | 3 putaran (T30) | Pola sama; `state_unchanged=true` pada penolakan | `docs/evidence/T30-concurrency-output.txt`, `T30-hard-problem-output.txt` |
+| Demo ekstrem (T33) | Seed 4/5 + 3 approve paralel → **1×200 + 2×409 `QUOTA_FULL`**, SQL akhir 5/5, penolakan slot 6 `23503`/slot 1 `23505`, state tetap | `docs/evidence/T33-extreme-demo.md`, `T33-extreme-demo-output.txt`, `T33-rollback-output.txt` |
 | Race tambahan | Double approve, approve-vs-reject, duplicate submit, approve-vs-penurunan kuota, dosen berbeda paralel, lock contention | `docs/evidence/T26-concurrency-races.md` |
 | Rollback | 3 kegagalan paksa → state/metadata/kapasitas kembali utuh; 500 generik; kontrol positif 200 | `docs/evidence/T27-atomic-rollback.md`, `T30-rollback-constraint-output.txt` |
 | Penolakan DB alokasi ke-6 | Slot 6 tidak ada → `23503 allocations_slot_fk`; slot terisi → `23505 allocations_slot_unique`; kapasitas = jumlah slot | `docs/evidence/T30-hard-problem-review.md` |
@@ -126,15 +127,18 @@ Skenario wajib (`REQUIREMENTS.md` §8): Dosen A kuota 5, sudah 4 mahasiswa, 3 pe
 | Database & concurrency | `T23-database-constraints.md`, `T24-concurrency-runner.md`, `T25-concurrency-results.md`, `T25-concurrency-runner-output.txt`, `T26-concurrency-races.md`, `T27-atomic-rollback.md` | Constraint langsung, runner, 20 putaran, race, rollback |
 | E2E | `T28-e2e-two-roles.md` | 5 skenario Chromium dua peran |
 | Gate hard problem | `T30-hard-problem-review.md`, `T30-hard-problem-output.txt`, `T30-concurrency-output.txt`, `T30-rollback-constraint-output.txt` | Paket review manusia + output mentah |
+| Demo ekstrem | `T33-extreme-demo.md`, `T33-extreme-demo-output.txt`, `T33-rollback-output.txt` | Dry run 3 approve paralel, SQL akhir, penolakan constraint, rollback |
+| Traceability | `T32-traceability.md` | Verifikasi path, jumlah test, nama constraint, dan batas klaim |
 | Dokumentasi | `T31-readme-setup.md` | README/setup dari nol dan verifikasi perintah |
 
 ## 8. Verifikasi terakhir (dapat diulang)
 
 | Perintah | Hasil terakhir | Tanggal |
 | --- | --- | --- |
-| `npm run verify` | Lulus; server 14 file/82 test, client 3 file/18 test; lint/format/typecheck | 2026-12-12 (T31) |
+| `npm run verify` | Lulus; server 14 file/82 test, client 3 file/18 test; lint/format/typecheck | 2026-12-12 (T33) |
 | `npm run build` | Lulus; server `tsc` + Vite 36 modul | 2026-12-12 (T29) |
 | `npm run test:e2e` | 5/5 PASS (Chromium) | 2026-12-12 (T31) |
+| `NODE_ENV=test npm run demo:extreme --workspace server` | 1×200 + 2×409 `QUOTA_FULL`; SQL 5/5; penolakan `23503`/`23505`; state tetap | 2026-12-12 (T33) |
 | `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=20` | 20/20 putaran sesuai ekspektasi | 2026-12-12 (T25) |
 | `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=1` | 1 putaran sesuai ekspektasi; cleanup terverifikasi | 2026-12-12 (T31) |
 | `npm audit --omit=dev` / `npm audit` | 0 vulnerabilities | 2026-12-12 (T29) |

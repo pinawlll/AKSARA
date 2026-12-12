@@ -8,7 +8,7 @@ pembimbing, serta membantu Kaprodi memvalidasi pengajuan dan mengatur kuota bimb
 Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, bukan oleh
 validasi UI.
 
-> **Status:** **30/36 tugas selesai** (termasuk gate T30 yang disetujui pemilik proyek). Audit T29 tidak menemukan temuan kritis (`npm audit` 0 vulnerability), dan bukti hard problem T30 mencakup concurrency 1 sukses + 2 `QUOTA_FULL`, SQL sebelum/sesudah, penolakan alokasi ke-6 oleh FK/unique constraint, serta rollback paksa tanpa jejak parsial. Server 82/82, client 18/18, E2E Chromium 5/5 test lulus; build lulus. Bukti lengkap: `docs/evidence/`.
+> **Status:** **33/36 tugas selesai** (termasuk gate T30 yang disetujui pemilik proyek). Traceability FR/NFR/BR tersedia di `docs/TRACEABILITY.md`. Audit T29 tidak menemukan temuan kritis (`npm audit` 0 vulnerability), bukti hard problem T30 mencakup concurrency 1 sukses + 2 `QUOTA_FULL`, SQL sebelum/sesudah, penolakan alokasi ke-6 oleh FK/unique constraint, serta rollback paksa tanpa jejak parsial, dan demo ekstrem T33 menjalankan 3 approve paralel pada seed 4/5 dengan hasil 1 sukses + 2 `QUOTA_FULL` serta state akhir tidak berubah. Server 82/82, client 18/18, E2E Chromium 5/5 test lulus; build lulus. Bukti lengkap: `docs/evidence/`.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -149,6 +149,7 @@ Urutan ini mengasumsikan repository baru di-clone dan PostgreSQL 17 tersedia (li
 | `npm run verify` | lint + format check + typecheck + test (E2E tidak dijalankan) |
 | `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=1` | Smoke test concurrency API; hanya mengizinkan DB `_test`, fixture unik dibersihkan setelah tiap run |
 | `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=20` | Uji hard problem 20 putaran (setiap putaran 1 sukses + 2 `QUOTA_FULL`) |
+| `NODE_ENV=test npm run demo:extreme --workspace server` | Demo skenario ekstrem: seed 4/5 + 3 approve paralel (1 sukses, 2 `QUOTA_FULL`), SQL akhir, penolakan constraint, state tak berubah |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 | `npm run db:migrate --workspace server` | Terapkan migration ke database development |
 | `npm run db:migrate:test --workspace server` | Terapkan migration ke database test (wajib sebelum test integrasi) |
@@ -278,6 +279,10 @@ npm test --workspace server -- --run tests/integration/applications.test.ts
 
 # runner concurrency (fixture sendiri; hanya database *_test)
 NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=20
+
+# demo skenario ekstrem (butuh seed bersih; hanya database *_test)
+npm run db:reset:test --workspace server
+NODE_ENV=test npm run demo:extreme --workspace server
 ```
 
 Cakupan ringkas:
@@ -288,6 +293,8 @@ Cakupan ringkas:
   perubahan slot; state/metadata/kapasitas harus kembali utuh.
 - `applications.test.ts` — constraint SQL langsung (FK, unique, partial unique index)
   dengan SQLSTATE dan nama constraint.
+- `extreme-demo` — dry run skenario 4/5 + 3 approve paralel: 1 sukses, 2 `QUOTA_FULL`,
+  SQL akhir 5/5, penolakan alokasi ke-6 oleh FK/unique, dan state tidak berubah.
 - `applicationApprove`, `applicationSubmit`, `applicationRead`, `applicationReject`,
   `allocations`, `lecturers`, `rbac`, `auth`, `seed`, `schema` — kontrak API dan schema.
 
@@ -403,7 +410,8 @@ AKSARA/
     ├── package.json, tsconfig.json, tsconfig.build.json, vitest.config.ts
     ├── migrations/        # 0001 skema dasar, 0002 pengajuan/alokasi + constraint
     ├── scripts/
-    │   └── concurrency-runner.ts   # npm run test:concurrency (hard problem)
+    │   ├── concurrency-runner.ts   # npm run test:concurrency (hard problem)
+    │   └── extreme-demo.ts         # npm run demo:extreme (skenario demo T33)
     ├── tests/
     │   ├── helpers/testDatabase.ts
     │   ├── integration/  # schema, seed, auth, rbac, applications*, allocations,

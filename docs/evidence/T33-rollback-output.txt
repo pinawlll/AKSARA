@@ -1,0 +1,13 @@
+
+> @aksara/server@0.1.0 test
+> vitest run --passWithNoTests --run tests/integration/atomicRollback.test.ts
+
+
+ RUN  v5.1.2 C:/Users/LENOVO/Downloads/AKSARA/server
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  16:27:18
+   Duration  12.49s (tests 88%, import 10%, transform 2%)
+
