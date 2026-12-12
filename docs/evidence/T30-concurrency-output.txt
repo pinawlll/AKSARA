@@ -1,0 +1,84 @@
+
+> @aksara/server@0.1.0 test:concurrency
+> tsx scripts/concurrency-runner.ts --rounds=3
+
+{
+  "runner": "aksara-concurrency-preflight",
+  "database": "aksara_test",
+  "poolMax": 10,
+  "fixtureCleanupVerified": true,
+  "rounds": [
+    {
+      "round": 1,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 2,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 3,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    }
+  ]
+}

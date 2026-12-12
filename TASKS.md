@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 29/36 tugas (81%).
-**Tugas berikutnya:** T30 (HUMAN REVIEW — menunggu pemilik proyek).
+**Progres implementasi & validasi (termasuk gate):** 30/36 tugas (83%).
+**Tugas berikutnya:** T31 (menunggu konfirmasi pemilik proyek sebelum mulai).
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -82,7 +82,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 - [x] **T27 — Uji rollback atomik.** Dep: T23,T25–T26. Paksa kegagalan setelah insert alokasi sebelum commit pada integration test; paksa kegagalan tengah perubahan slot. Selesai jika state/metadata/kapasitas kembali utuh, tidak ada sukses palsu dan tidak ada fault injection pada endpoint production.
 - [x] **T28 — E2E dua peran.** Dep: T20,T22,T25–T27. Jalankan browser test login, pengajuan, review, approve/reject, konflik penuh, logout, route guard dan responsivitas. Selesai jika semua skenario UI yang diwajibkan lulus atau blocker diselesaikan.
 - [x] **T29 — Audit kualitas, keamanan dan technical debt.** Dep: T21–T28. Jalankan lint, typecheck, unit/integration, build, dependency audit dan scan statis tersedia; review secret, lisensi, error handling dan query. Selesai jika tidak ada temuan kritis terbuka, hasil/keterbatasan tercatat dan regresi lulus.
-- [ ] **T30 — Review bukti hard problem (HUMAN REVIEW).** Dep: T23–T29. Tunjukkan output concurrency, SQL sebelum/sesudah, rollback, constraint dan explain mengapa DB menolak alokasi keenam. Selesai jika pemilik proyek menyetujui bukti nyata; agent tidak boleh mengklaim lulus atas nama manusia.
+- [x] **T30 — Review bukti hard problem (HUMAN REVIEW).** Dep: T23–T29. Tunjukkan output concurrency, SQL sebelum/sesudah, rollback, constraint dan explain mengapa DB menolak alokasi keenam. Selesai jika pemilik proyek menyetujui bukti nyata; agent tidak boleh mengklaim lulus atas nama manusia.
 
 ### Fase 7 — Integrasi akhir dan persiapan presentasi
 
@@ -878,6 +878,48 @@ Batas: audit tidak menggantikan human review keamanan (T30/T35); npm audit
   pentest/fuzzing/uji beban baru.
 Tugas berikutnya: T30 (HUMAN REVIEW — berhenti dan minta persetujuan pemilik
   proyek; agent tidak boleh mencentang gate ini).
+```
+
+### Log 23 — T30
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T30 (HUMAN REVIEW)
+Status: DONE — disetujui pemilik proyek
+File berubah: docs/evidence/T30-hard-problem-review.md,
+  docs/evidence/T30-concurrency-output.txt,
+  docs/evidence/T30-hard-problem-output.txt,
+  docs/evidence/T30-rollback-constraint-output.txt (baru), TASKS.md.
+  Tidak ada perubahan kode produksi.
+Perintah/verifikasi aktual:
+  - Demo nyata terhadap aksara_test (app hasil build, DB di-reset dari seed):
+    home -> API approve 2201/2202/2203 -> SQL langsung -> insert paksa slot 6
+    dan slot 1 -> cek state akhir.
+  - NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=3
+    -> 3/3 putaran; tiap putaran 1x200 + 2x409 QUOTA_FULL; SQL capacity=5,
+    allocated=5, pending=2, duplicate_students=0, distinct_slots=5;
+    fixtureCleanupVerified=true.
+  - npm test --workspace server -- --run tests/integration/atomicRollback.test.ts
+    tests/integration/applications.test.ts -> 2 file, 16/16 PASS.
+  - Database test di-reset kembali ke seed bersih setelah demo.
+Hasil aktual:
+  - SQL sebelum: capacity=5, allocated=4, pending=3, slot 1-5.
+  - Approve 2201 -> 200, allocated=5; approve 2202 dan 2203 -> 409 QUOTA_FULL,
+    state tidak berubah (state_unchanged=true).
+  - Penolakan alokasi ke-6 terbukti dua lapis: service 409 QUOTA_FULL; DB
+    menolak insert slot 6 dengan 23503 allocations_slot_fk (slot tidak ada) dan
+    slot 1 terisi dengan 23505 allocations_slot_unique.
+  - Rollback T27 5/5 (dalam 16/16) mengembalikan state/metadata/kapasitas;
+    constraint langsung T23 menolak 6 kasus invalid dengan SQLSTATE/nama
+    constraint yang diharapkan.
+Persetujuan manusia: pemilik proyek menyetujui bukti hard problem melalui sesi
+  chat pada 2026-12-12 (dicatat di dokumen T30 bagian F). Agent tidak mengklaim
+  persetujuan tanpa pernyataan ini.
+Bukti: docs/evidence/T30-hard-problem-review.md beserta tiga file output mentah.
+Batas: demo memakai DB test dan data seed fiktif; concurrency demo 3 putaran
+  (bukti 20 putaran ada di T25); rollback disimulasikan via trigger DB test.
+Tugas berikutnya: T31 (menunggu konfirmasi pemilik proyek sebelum mulai).
 ```
 
 ## 6. Catatan khusus untuk agent baru

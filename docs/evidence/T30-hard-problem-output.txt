@@ -1,0 +1,43 @@
+=== 0. Reset database test (seed bersih) ===
+
+> @aksara/server@0.1.0 db:reset:test
+> tsx src/db/seed-cli.ts --test --reset
+
+Seed database test selesai (reset): 8 pengguna, 3 dosen, 8 slot, 7 pengajuan, 4 alokasi.
+
+=== 1. Keadaan awal (SQL langsung) ===
+
+--- sebelum approve ---
+capacity=5 allocated=4 pending=3
+slots=[1,2,3,4,5]
+allocations=[{"slot":1,"student":"2210001"},{"slot":2,"student":"2210002"},{"slot":3,"student":"2210003"},{"slot":4,"student":"2210004"}]
+
+=== 2. Login Kaprodi melalui API ===
+login status=200 role=KAPRODI
+
+=== 3. Approve berurutan (1 sukses, lalu 2 ditolak) ===
+approve 2201 -> HTTP 200 | capacity=5 allocated=5 pending=2
+approve 2202 -> HTTP 409 QUOTA_FULL | capacity=5 allocated=5 pending=2
+   pesan API: Kuota dosen sudah penuh.
+approve 2203 -> HTTP 409 QUOTA_FULL | capacity=5 allocated=5 pending=2
+   pesan API: Kuota dosen sudah penuh.
+
+=== 4. Keadaan setelah approve (SQL langsung) ===
+
+--- setelah 1 sukses + 2 gagal ---
+capacity=5 allocated=5 pending=2
+slots=[1,2,3,4,5]
+allocations=[{"slot":1,"student":"2210001"},{"slot":2,"student":"2210002"},{"slot":3,"student":"2210003"},{"slot":4,"student":"2210004"},{"slot":5,"student":"2210101"}]
+
+=== 5. Bukti level database: kenapa alokasi ke-6 ditolak ===
+{"label":"insert allocation slot_no=6 (slot tidak ada)","inserted":false,"code":"23503","constraint":"allocations_slot_fk","message":"insert or update on table \"allocations\" violates foreign key constraint \"allocations_slot_fk\""}
+{"label":"insert allocation slot_no=1 (slot sudah terisi)","inserted":false,"code":"23505","constraint":"allocations_slot_unique","message":"duplicate key value violates unique constraint \"allocations_slot_unique\""}
+
+=== 6. State akhir (harus identik dengan bagian 4) ===
+
+--- akhir ---
+capacity=5 allocated=5 pending=2
+slots=[1,2,3,4,5]
+allocations=[{"slot":1,"student":"2210001"},{"slot":2,"student":"2210002"},{"slot":3,"student":"2210003"},{"slot":4,"student":"2210004"},{"slot":5,"student":"2210101"}]
+
+state_unchanged=true
