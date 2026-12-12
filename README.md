@@ -18,6 +18,7 @@ validasi UI.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, arsitektur 3-tier, ERD, transaksi, kontrak API |
 | [RULES.md](RULES.md) | Standar kualitas, aturan DB/transaksi, alur Plan → Verify → Report |
 | [TASKS.md](TASKS.md) | Urutan tugas, progres, gate human review, log handoff |
+| [docs/TRACEABILITY.md](docs/TRACEABILITY.md) | Peta FR/NFR/BR → implementasi → test → bukti, ERD, catatan hard problem |
 
 Source of truth perilaku sistem adalah `REQUIREMENTS.md` + `ARCHITECTURE.md`. Jika kode
 dan dokumen berbeda, laporkan sebagai konflik; jangan mengubah requirement agar tes lulus.

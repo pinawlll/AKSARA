@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 31/36 tugas (86%).
-**Tugas berikutnya:** T32 (menunggu konfirmasi pemilik proyek sebelum mulai).
+**Progres implementasi & validasi (termasuk gate):** 32/36 tugas (89%).
+**Tugas berikutnya:** T33 (menunggu konfirmasi pemilik proyek sebelum mulai).
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -87,7 +87,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 ### Fase 7 — Integrasi akhir dan persiapan presentasi
 
 - [x] **T31 — Rapikan README dan instruksi setup/test.** Dep: T29–T30. Dokumentasikan prasyarat, env, instalasi, migration/seed, akun demo fiktif, run, test, concurrency runner dan keterbatasan. Selesai jika setup ulang dapat diikuti pada environment bersih atau keterbatasan verifikasi diselesaikan.
-- [ ] **T32 — Dokumentasi bukti dan traceability.** Dep: T30–T31. Simpan bukti tes, FR/NFR mapping, ringkasan arsitektur/ERD dan catatan 30% Hard Problem. Selesai jika klaim dapat ditelusuri ke output nyata; tidak ada secret.
+- [x] **T32 — Dokumentasi bukti dan traceability.** Dep: T30–T31. Simpan bukti tes, FR/NFR mapping, ringkasan arsitektur/ERD dan catatan 30% Hard Problem. Selesai jika klaim dapat ditelusuri ke output nyata; tidak ada secret.
 - [ ] **T33 — Siapkan skenario demo ekstrem.** Dep: T32. Siapkan fixture 4/5, tiga mahasiswa dan runner, demonstrasikan 1 sukses/2 gagal, SQL akhir, rollback dan alasan constraint. Selesai jika dry run berhasil; bukan hanya happy path.
 - [ ] **T34 — Final regression dan repository hygiene.** Dep: T31–T33. Jalankan seluruh suite dan build akhir, cek git diff/status, empat Markdown di root, lockfile, migration, seed, README dan evidence. Selesai jika deliverables lengkap dan tidak ada regresi.
 - [ ] **T35 — Review kesiapan presentasi dan rilis (HUMAN REVIEW).** Dep: T34. Pemilik proyek memeriksa demo, memahami arsitektur dan mekanisme 30% serta menyetujui kesiapan. Selesai jika persetujuan nyata tercatat; perbaikan wajib ditangani sebelum gate dicentang.
@@ -959,6 +959,41 @@ Batas: tidak ada mesin kedua yang benar-benar bersih; verifikasi dilakukan
   dengan mengeksekusi seluruh urutan perintah pada lingkungan pengembangan ini
   dan memakai SQL role/database dari log T03 (10/10 pemeriksaan hak akses).
 Tugas berikutnya: T32 (menunggu konfirmasi pemilik proyek sebelum mulai).
+```
+
+### Log 25 — T32
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T32
+Status: DONE
+File berubah: docs/TRACEABILITY.md, docs/evidence/T32-traceability.md (baru),
+  README.md (tautan dokumen), TASKS.md. Tidak ada perubahan kode produksi.
+Perintah/verifikasi aktual:
+  - Skrip checker path (di luar repo) memindai seluruh path konkret yang
+    dirujuk dokumen -> 25/25 resolve setelah 16 path relatif diperbaiki.
+  - Hitung test per file -> sesuai klaim: auth 10, applicationSubmit 6,
+    applicationRead 4, applicationReject 4, applicationApprove 4,
+    applicationRaces 6, applications 11, atomicRollback 5, allocations 2,
+    lecturers 10, rbac 4, schema 8, seed 5, ownership 3 (79 integration +
+    3 unit = 82 server); client 18; E2E 5.
+  - Nama constraint dicocokkan dengan migration 0001-0002: allocations_slot_fk,
+    allocations_slot_unique, allocations_student_id_unique,
+    allocations_application_id_unique, allocations_application_consistency_fk,
+    applications_rejection_metadata_check, applications_one_open_per_student.
+  - Code fence Markdown: TRACEABILITY 4 (genap), README 24 (genap); tautan
+    lokal README resolve; npm run format:check lulus.
+Hasil aktual:
+  - Dokumen traceability berisi ringkasan arsitektur/ERD, FR-01-13, NFR-01-09,
+    BR-01-11, catatan hard problem (20/3 putaran, race, rollback, penolakan
+    alokasi ke-6, persetujuan manusia), indeks seluruh docs/evidence, hasil
+    verifikasi terakhir, dan batas traceability.
+  - Tidak ada secret/password/connection string di dokumen baru.
+Bukti: docs/TRACEABILITY.md, docs/evidence/T32-traceability.md.
+Batas: peta menunjukkan lokasi implementasi/bukti, bukan klaim coverage 100%;
+  sebagian bukti manual dan terikat tanggal eksekusi; tidak memakai mesin kedua.
+Tugas berikutnya: T33 (menunggu konfirmasi pemilik proyek sebelum mulai).
 ```
 
 ## 6. Catatan khusus untuk agent baru
