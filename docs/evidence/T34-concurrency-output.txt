@@ -1,0 +1,492 @@
+
+> @aksara/server@0.1.0 test:concurrency
+> tsx scripts/concurrency-runner.ts --rounds=20
+
+{
+  "runner": "aksara-concurrency-preflight",
+  "database": "aksara_test",
+  "poolMax": 10,
+  "fixtureCleanupVerified": true,
+  "rounds": [
+    {
+      "round": 1,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 2,
+      "responses": [
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 3,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 4,
+      "responses": [
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 5,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 6,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 7,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 8,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 9,
+      "responses": [
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 10,
+      "responses": [
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 11,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 12,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 13,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 14,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 15,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 16,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 17,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 18,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 19,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    },
+    {
+      "round": 20,
+      "responses": [
+        {
+          "status": 200,
+          "code": null
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        },
+        {
+          "status": 409,
+          "code": "QUOTA_FULL"
+        }
+      ],
+      "sql": {
+        "capacity": 5,
+        "allocated": 5,
+        "pending": 2,
+        "duplicate_students": 0,
+        "distinct_slots": 5
+      }
+    }
+  ]
+}

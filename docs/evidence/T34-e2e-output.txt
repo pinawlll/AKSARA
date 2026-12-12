@@ -1,0 +1,27 @@
+
+> aksara@0.1.0 test:e2e
+> playwright test
+
+
+> @aksara/server@0.1.0 db:migrate:test
+> tsx src/db/migrate-cli.ts --test
+
+SKIP    0001_users_lecturers_slots.sql (sudah diterapkan)
+SKIP    0002_applications_allocations.sql (sudah diterapkan)
+
+Database test: 0 migration baru, 2 sudah diterapkan.
+
+> @aksara/server@0.1.0 db:reset:test
+> tsx src/db/seed-cli.ts --test --reset
+
+Seed database test selesai (reset): 8 pengguna, 3 dosen, 8 slot, 7 pengajuan, 4 alokasi.
+
+Running 5 tests using 1 worker
+
+  PASS  1 [chromium] > e2e\two-roles.spec.ts:53:1 > rute terlindungi mengarah ke login saat belum masuk (2.1s)
+  PASS  2 [chromium] > e2e\two-roles.spec.ts:59:1 > mahasiswa: login, guard peran, responsif, dan logout (2.2s)
+  PASS  3 [chromium] > e2e\two-roles.spec.ts:90:1 > kaprodi: menolak pengajuan dan daftar langsung diperbarui (2.0s)
+  PASS  4 [chromium] > e2e\two-roles.spec.ts:119:1 > mahasiswa: submit pengajuan baru dan riwayat diperbarui (2.0s)
+  PASS  5 [chromium] > e2e\two-roles.spec.ts:137:1 > kaprodi: approve, konflik kuota penuh 409, reject, dan logout (2.2s)
+
+  5 passed (28.2s)

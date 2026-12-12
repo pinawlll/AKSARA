@@ -130,24 +130,26 @@ Skenario wajib (`REQUIREMENTS.md` §8): Dosen A kuota 5, sudah 4 mahasiswa, 3 pe
 | Demo ekstrem | `T33-extreme-demo.md`, `T33-extreme-demo-output.txt`, `T33-rollback-output.txt` | Dry run 3 approve paralel, SQL akhir, penolakan constraint, rollback |
 | Traceability | `T32-traceability.md` | Verifikasi path, jumlah test, nama constraint, dan batas klaim |
 | Dokumentasi | `T31-readme-setup.md` | README/setup dari nol dan verifikasi perintah |
+| Regresi akhir | `T34-final-regression.md`, `T34-e2e-output.txt`, `T34-concurrency-output.txt`, `T34-demo-output.txt` | Verify/build/E2E/concurrency 20 putaran/demo/audit + higiene repo |
 
 ## 8. Verifikasi terakhir (dapat diulang)
 
 | Perintah | Hasil terakhir | Tanggal |
 | --- | --- | --- |
-| `npm run verify` | Lulus; server 14 file/82 test, client 3 file/18 test; lint/format/typecheck | 2026-12-12 (T33) |
-| `npm run build` | Lulus; server `tsc` + Vite 36 modul | 2026-12-12 (T29) |
-| `npm run test:e2e` | 5/5 PASS (Chromium) | 2026-12-12 (T31) |
-| `NODE_ENV=test npm run demo:extreme --workspace server` | 1×200 + 2×409 `QUOTA_FULL`; SQL 5/5; penolakan `23503`/`23505`; state tetap | 2026-12-12 (T33) |
-| `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=20` | 20/20 putaran sesuai ekspektasi | 2026-12-12 (T25) |
+| `npm run db:ping --workspace server` | 4/4 OK (dev/test, app/migration) | 2026-12-13 (T34) |
+| `npm run verify` | Lulus; server 14 file/82 test, client 3 file/18 test; lint/format/typecheck | 2026-12-13 (T34) |
+| `npm run build` | Lulus; server `tsc` + Vite 36 modul | 2026-12-13 (T34) |
+| `npm run test:e2e` | 5/5 PASS (Chromium) | 2026-12-13 (T34) |
+| `NODE_ENV=test npm run demo:extreme --workspace server` | 1×200 + 2×409 `QUOTA_FULL`; SQL 5/5; penolakan `23503`/`23505`; state tetap | 2026-12-13 (T34) |
+| `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=20` | 20/20 putaran sesuai ekspektasi; cleanup terverifikasi | 2026-12-13 (T34) |
 | `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=1` | 1 putaran sesuai ekspektasi; cleanup terverifikasi | 2026-12-12 (T31) |
-| `npm audit --omit=dev` / `npm audit` | 0 vulnerabilities | 2026-12-12 (T29) |
+| `npm audit --omit=dev` / `npm audit` | 0 vulnerabilities | 2026-12-13 (T34) |
 
 Perintah lengkap dan batasannya ada di `README.md` serta file bukti terkait.
 
 ## 9. Batas traceability
 
 - Pemetaan menunjukkan **di mana** setiap requirement diimplementasikan dan diuji; pemetaan ini bukan bukti coverage 100% dan tidak menggantikan review manusia.
-- Beberapa bukti bersifat manual (audit T29, demo T30) dan mencatat perintah + output saat dijalankan; hasil `npm audit` dapat berubah setelah tanggal tersebut.
+- Beberapa bukti bersifat manual (audit T29/T34, demo T30/T33) dan mencatat perintah + output saat dijalankan; hasil `npm audit` dapat berubah setelah tanggal tersebut.
 - E2E hanya Chromium dan alur serial/stateful; race API diuji terpisah dengan runner/integration test.
 - Dokumen ini tidak memuat secret, password, atau connection string; nilai rahasia hanya ada di `.env` lokal.

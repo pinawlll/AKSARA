@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 33/36 tugas (92%).
-**Tugas berikutnya:** T34 (menunggu konfirmasi pemilik proyek sebelum mulai).
+**Progres implementasi & validasi (termasuk gate):** 34/36 tugas (94%).
+**Tugas berikutnya:** T35 (HUMAN REVIEW — menunggu review pemilik proyek; agent tidak boleh mencentangnya).
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -89,7 +89,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 - [x] **T31 — Rapikan README dan instruksi setup/test.** Dep: T29–T30. Dokumentasikan prasyarat, env, instalasi, migration/seed, akun demo fiktif, run, test, concurrency runner dan keterbatasan. Selesai jika setup ulang dapat diikuti pada environment bersih atau keterbatasan verifikasi diselesaikan.
 - [x] **T32 — Dokumentasi bukti dan traceability.** Dep: T30–T31. Simpan bukti tes, FR/NFR mapping, ringkasan arsitektur/ERD dan catatan 30% Hard Problem. Selesai jika klaim dapat ditelusuri ke output nyata; tidak ada secret.
 - [x] **T33 — Siapkan skenario demo ekstrem.** Dep: T32. Siapkan fixture 4/5, tiga mahasiswa dan runner, demonstrasikan 1 sukses/2 gagal, SQL akhir, rollback dan alasan constraint. Selesai jika dry run berhasil; bukan hanya happy path.
-- [ ] **T34 — Final regression dan repository hygiene.** Dep: T31–T33. Jalankan seluruh suite dan build akhir, cek git diff/status, empat Markdown di root, lockfile, migration, seed, README dan evidence. Selesai jika deliverables lengkap dan tidak ada regresi.
+- [x] **T34 - Final regression dan repository hygiene.** Dep: T31–T33. Jalankan seluruh suite dan build akhir, cek git diff/status, empat Markdown di root, lockfile, migration, seed, README dan evidence. Selesai jika deliverables lengkap dan tidak ada regresi.
 - [ ] **T35 — Review kesiapan presentasi dan rilis (HUMAN REVIEW).** Dep: T34. Pemilik proyek memeriksa demo, memahami arsitektur dan mekanisme 30% serta menyetujui kesiapan. Selesai jika persetujuan nyata tercatat; perbaikan wajib ditangani sebelum gate dicentang.
 - [ ] **T36 — Handoff final.** Dep: T35. Catat status akhir seluruh tes, file, keterbatasan, cara menjalankan dan langkah demo. Selesai jika repository siap diserahkan, progress dihitung ulang dan tidak ada klaim pekerjaan yang belum dilakukan. Push/publikasi hanya jika pemilik proyek mengizinkan.
 
@@ -1038,6 +1038,54 @@ Bukti: docs/evidence/T33-extreme-demo.md beserta dua file output mentah.
 Batas: demo memakai DB test dan seed fiktif; rollback disimulasikan lewat
   trigger khusus DB test (T27); hasil terikat PostgreSQL lokal ini.
 Tugas berikutnya: T34 (menunggu konfirmasi pemilik proyek sebelum mulai).
+```
+
+### Log 27 — T34
+
+```text
+Tanggal/waktu: 2026-12-13
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T34
+Status: DONE
+File berubah: docs/evidence/T34-final-regression.md (baru),
+  docs/evidence/T34-e2e-output.txt (baru),
+  docs/evidence/T34-concurrency-output.txt (baru),
+  docs/evidence/T34-demo-output.txt (baru), README.md,
+  docs/TRACEABILITY.md, TASKS.md. Tidak ada perubahan kode produksi.
+Perintah/verifikasi aktual:
+  - npm run db:ping --workspace server -> 4/4 OK.
+  - npm run verify -> lulus; lint, format check, typecheck; server 14 file/
+    82 test, client 3 file/18 test.
+  - npm run build -> lulus; server tsc + Vite 36 modul.
+  - npm run test:e2e -> 5/5 PASS (Chromium, exit 0).
+  - NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=20
+    -> 20/20 putaran; tiap putaran 1x200 + 2x409 QUOTA_FULL; capacity=5
+    allocated=5 pending=2 duplicate_students=0 distinct_slots=5;
+    fixtureCleanupVerified=true.
+  - NODE_ENV=test npm run demo:extreme --workspace server -> exit 0; seed
+    4/5 + 3 approve paralel; penolakan 23503 allocations_slot_fk dan
+    23505 allocations_slot_unique; stateUnchanged=true.
+  - npm run db:migrate:test -> 0 migration baru, 2 sudah diterapkan.
+  - npm run db:reset:test -> seed bersih 8 pengguna, 3 dosen, 8 slot,
+    7 pengajuan, 4 alokasi.
+  - npm audit --omit=dev dan npm audit -> 0 vulnerabilities keduanya.
+  - npm ls --all -> tidak ada UNMET DEPENDENCY/invalid/extraneous.
+  - Empat dokumen root ada; package-lock.json dan 2 migration terlacak;
+    .env tidak terlacak; git diff --check bersih.
+  - Scan secret 149 file (tracked + untracked) -> 5 hit, semuanya placeholder
+    GANTI_PASSWORD di .env.example dan kutipannya di T29; bukan secret nyata.
+  - Path konkret TRACEABILITY -> 26/26 resolve; seluruh 38 file evidence
+    terdaftar; code fence genap; format check lulus.
+Hasil aktual:
+  - Seluruh regresi akhir lulus tanpa kegagalan; dependency audit bersih;
+    higiene repository dan dokumentasi lengkap.
+  - README/TRACEABILITY diperbarui ke status 34/36 dan hasil regresi T34.
+Bukti: docs/evidence/T34-final-regression.md beserta tiga output mentah.
+Batas: dijalankan pada lingkungan pengembangan ini (bukan mesin kedua yang
+  bersih); E2E hanya Chromium dan serial; audit terikat tanggal eksekusi;
+  scan secret berbasis pola.
+Tugas berikutnya: T35 (HUMAN REVIEW — berhenti dan minta review pemilik
+  proyek; agent tidak boleh mencentang gate ini).
 ```
 
 ## 6. Catatan khusus untuk agent baru
