@@ -8,7 +8,7 @@ pembimbing, serta membantu Kaprodi memvalidasi pengajuan dan mengatur kuota bimb
 Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, bukan oleh
 validasi UI.
 
-> **Status:** T27 rollback atomik dan T28 E2E dua peran lulus. Rollback paksa setelah insert alokasi serta di tengah perubahan slot mengembalikan state/metadata/kapasitas tanpa jejak parsial; E2E Chromium (5 skenario) mencakup login dua peran, route guard, submit, approve, konflik kuota penuh 409, reject, logout, dan responsivitas. Server 82/82, client 18/18, E2E 5/5 test lulus; build lulus. Bukti: `docs/evidence/T27-atomic-rollback.md` dan `docs/evidence/T28-e2e-two-roles.md`.
+> **Status:** **30/36 tugas selesai** (termasuk gate T30 yang disetujui pemilik proyek). Audit T29 tidak menemukan temuan kritis (`npm audit` 0 vulnerability), dan bukti hard problem T30 mencakup concurrency 1 sukses + 2 `QUOTA_FULL`, SQL sebelum/sesudah, penolakan alokasi ke-6 oleh FK/unique constraint, serta rollback paksa tanpa jejak parsial. Server 82/82, client 18/18, E2E Chromium 5/5 test lulus; build lulus. Bukti lengkap: `docs/evidence/`.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -32,7 +32,7 @@ dan dokumen berbeda, laporkan sebagai konflik; jangan mengubah requirement agar 
 | Auth | bcrypt 6.0, JWT `jsonwebtoken` 9.0 (akses token di memory klien) |
 | Validasi | zod 4.6 |
 | Pengujian | Vitest 5.1, Testing Library 16.3, Supertest 7.3, Playwright 1.66 (Chromium) |
-| Tooling | npm workspaces, ESLint 9 (flat config), Prettier 3 |
+| Tooling | npm workspaces, ESLint 10.16 (flat config), Prettier 3.10 |
 
 Versi di atas adalah hasil `npm ls` setelah instalasi nyata; `package-lock.json` adalah
 acuan reproducible.
@@ -51,6 +51,86 @@ npm install
 
 Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 
+## Setup dari nol (environment bersih)
+
+Urutan ini mengasumsikan repository baru di-clone dan PostgreSQL 17 tersedia (lihat
+[Database lokal](#database-lokal) untuk binaries portable dan cara menjalankan server).
+
+1. **Dependency** — dari root repository:
+
+   ```bash
+   npm install
+   ```
+
+2. **Konfigurasi** — salin placeholder, lalu isi nilai nyata. `.env` tidak boleh di-commit:
+
+   ```bash
+   cp .env.example .env        # PowerShell: Copy-Item .env.example .env
+   ```
+
+   Server memvalidasi environment dengan zod saat start; nilai yang hilang/tidak valid
+   menghentikan proses dengan pesan yang hanya menyebut **nama** field (bukan nilainya).
+
+   | Variabel | Wajib | Default | Rahasia | Keterangan |
+   | --- | --- | --- | --- | --- |
+   | `NODE_ENV` | tidak | `development` | tidak | `development`, `test`, atau `production` |
+   | `PORT` | tidak | `3000` | tidak | Port API |
+   | `CORS_ORIGIN` | tidak | `http://localhost:5173` | tidak | Daftar origin dipisah koma |
+   | `DATABASE_URL` | ya | — | ya | Koneksi runtime ke `aksara_dev` (role `aksara_app`) |
+   | `DATABASE_URL_MIGRATION` | ya | — | ya | Koneksi migrasi ke `aksara_dev` (role `aksara_migrator`) |
+   | `TEST_DATABASE_URL` | ya | — | ya | Koneksi runtime ke `aksara_test` |
+   | `TEST_DATABASE_URL_MIGRATION` | ya | — | ya | Koneksi migrasi ke `aksara_test` |
+   | `JWT_SECRET` | ya | — | ya | Acak, minimal 32 karakter |
+   | `JWT_ISSUER` | tidak | `aksara` | tidak | Klaim `iss` token |
+   | `JWT_AUDIENCE` | tidak | `aksara-web` | tidak | Klaim `aud` token |
+   | `JWT_TTL_SECONDS` | tidak | `900` | tidak | Umur access token (60–3600 detik) |
+
+3. **Role dan database** — jalankan sebagai superuser PostgreSQL. Ganti password
+   placeholder dengan password acak; jangan memakai nilai contoh:
+
+   ```sql
+   create role aksara_app login password 'GANTI_PASSWORD_APP'
+     nosuperuser nocreatedb nocreaterole;
+   create role aksara_migrator login password 'GANTI_PASSWORD_MIGRATOR'
+     nosuperuser nocreatedb nocreaterole;
+
+   create database aksara_dev owner aksara_migrator template template0 encoding 'UTF8';
+   create database aksara_test owner aksara_migrator template template0 encoding 'UTF8';
+
+   revoke all on database aksara_dev, aksara_test from public;
+   grant connect on database aksara_dev, aksara_test to aksara_app, aksara_migrator;
+   ```
+
+   Lalu **terhubung ke masing-masing database** (`aksara_dev` dan `aksara_test`) dan
+   jalankan:
+
+   ```sql
+   revoke create on schema public from public;
+   grant usage on schema public to aksara_app;
+   ```
+
+   Role runtime (`aksara_app`) hanya mendapat DML dari migration dan tidak boleh DDL;
+   role migrasi adalah pemilik database dan dipakai script migration. Isi `.env` dengan
+   kredensial yang baru dibuat.
+
+4. **Verifikasi koneksi, schema, dan data demo**:
+
+   ```bash
+   npm run db:ping --workspace server        # harus 4/4 OK (dev/test, app/migrator)
+   npm run db:migrate --workspace server     # schema database development
+   npm run db:seed --workspace server        # data demo fiktif (dev)
+   ```
+
+   Database test disiapkan terpisah:
+
+   ```bash
+   npm run db:migrate:test --workspace server
+   npm run db:reset:test --workspace server  # seed bersih; hanya untuk DB *_test
+   ```
+
+5. **Jalankan aplikasi**: `npm run dev`, lalu buka `http://localhost:5173` (bukan
+   `127.0.0.1`) dan login dengan akun demo di [Data demo](#data-demo-seed).
+
 ## Perintah
 
 | Perintah | Fungsi |
@@ -63,10 +143,11 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run format` | Prettier menulis ulang format |
 | `npm run format:check` | Cek format tanpa mengubah file |
 | `npm run typecheck` | `tsc --noEmit` di setiap workspace (strict) |
-| `npm run test` | Vitest di setiap workspace (server/client; jumlah test bertambah sesuai coverage) |
+| `npm run test` | Vitest di setiap workspace (saat ini server 14 file/82 test, client 3 file/18 test) |
 | `npm run test:e2e` | Browser E2E Playwright (Chromium) terhadap API + DB `aksara_test`; reset seed otomatis |
-| `npm run verify` | lint + format check + typecheck + test |
+| `npm run verify` | lint + format check + typecheck + test (E2E tidak dijalankan) |
 | `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=1` | Smoke test concurrency API; hanya mengizinkan DB `_test`, fixture unik dibersihkan setelah tiap run |
+| `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=20` | Uji hard problem 20 putaran (setiap putaran 1 sukses + 2 `QUOTA_FULL`) |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 | `npm run db:migrate --workspace server` | Terapkan migration ke database development |
 | `npm run db:migrate:test --workspace server` | Terapkan migration ke database test (wajib sebelum test integrasi) |
@@ -85,8 +166,11 @@ npm run dev   # API: http://localhost:3000/api/v1 — Web: http://localhost:5173
 Gunakan `http://localhost:5173` (bukan `127.0.0.1`) untuk Vite; development memakai
 proxy `/api` ke Express sehingga origin konsisten dan CORS tidak dibutuhkan di browser.
 Health check API: `GET /api/v1/health` → `200 {"data":{"status":"ok"}}`. Route tak dikenal
-memakai format `{"error":{"code":"NOT_FOUND","message":"..."}}`. Kode produk lain
-(`QUOTA_FULL`, dll.) ditambahkan pada tugas terkait.
+memakai format `{"error":{"code":"NOT_FOUND","message":"..."}}`. Kode error bisnis yang
+dipakai saat ini: `VALIDATION_ERROR`, `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `FORBIDDEN`,
+`NOT_FOUND`, `ACTIVE_APPLICATION_EXISTS`, `QUOTA_FULL`, `QUOTA_BELOW_ALLOCATED`,
+`APPLICATION_NOT_PENDING`, `LECTURER_CODE_EXISTS`, `RATE_LIMITED`, dan `INTERNAL_ERROR`
+(respons `500` generik tanpa detail SQL/internal).
 
 Autentikasi (API, T09):
 
@@ -178,6 +262,38 @@ Alasan wajib 3–500 karakter setelah trim. Hanya PENDING yang bisa ditolak; kep
 terminal menghasilkan `409 APPLICATION_NOT_PENDING`. Penolakan menyimpan identitas reviewer,
 waktu dan alasan tanpa menggunakan slot; mahasiswa dapat mengajukan kembali.
 
+## Pengujian
+
+Seluruh test integrasi memakai PostgreSQL **nyata** pada database `aksara_test`; invariant
+kuota tidak diuji dengan mock database.
+
+```bash
+npm run verify                 # lint + format + typecheck + seluruh unit/integration test
+
+# fokus hard problem (dapat dijalankan terpisah):
+npm test --workspace server -- --run tests/integration/applicationRaces.test.ts
+npm test --workspace server -- --run tests/integration/atomicRollback.test.ts
+npm test --workspace server -- --run tests/integration/applications.test.ts
+
+# runner concurrency (fixture sendiri; hanya database *_test)
+NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=20
+```
+
+Cakupan ringkas:
+
+- `applicationRaces.test.ts` — double approve, approve-vs-reject, duplicate submit,
+  approve-vs-penurunan kuota, dosen berbeda secara paralel, dan lock contention.
+- `atomicRollback.test.ts` — kegagalan paksa setelah insert alokasi dan di tengah
+  perubahan slot; state/metadata/kapasitas harus kembali utuh.
+- `applications.test.ts` — constraint SQL langsung (FK, unique, partial unique index)
+  dengan SQLSTATE dan nama constraint.
+- `applicationApprove`, `applicationSubmit`, `applicationRead`, `applicationReject`,
+  `allocations`, `lecturers`, `rbac`, `auth`, `seed`, `schema` — kontrak API dan schema.
+
+Jangan menjalankan `npm test`, `npm run test:e2e`, dan runner concurrency secara bersamaan:
+ketiganya memakai `aksara_test` yang sama. Test integrasi melakukan seed ulang sendiri;
+reset hanya diizinkan pada database yang namanya berakhiran `_test`.
+
 ## E2E (Playwright)
 
 Browser E2E dua peran memakai Chromium dan menjalankan aplikasi nyata (API + Vite) terhadap
@@ -267,53 +383,47 @@ AKSARA/
 ├── playwright.config.ts   # E2E: port 3100/5174, DB test, Chromium
 ├── e2e/                   # global setup (seed reset) + spec dua peran
 ├── eslint.config.js, .prettierrc.json
-├── client/                # React SPA (auth UI T11; fitur domain UI T17+)
+├── client/                # React SPA (auth, dashboard mahasiswa & Kaprodi)
 │   ├── index.html
-│   ├── vite.config.ts     # proxy /api → 127.0.0.1:3000
-│   ├── package.json, tsconfig.json
+│   ├── vite.config.ts     # proxy /api → 127.0.0.1:3000 (dapat di-override untuk E2E)
+│   ├── package.json, tsconfig.json, vitest.config.ts
 │   ├── src/
 │   │   ├── main.tsx, App.tsx
 │   │   ├── app/routes.tsx
 │   │   ├── components/AppLayout.tsx
-│   │   ├── features/auth/ # auth context dan route guards
-│   │   ├── pages/        # login, dashboard mahasiswa/Kaprodi, 404
-│   │   ├── services/api.ts
-│   │   ├── types/auth.ts
 │   │   ├── config/branding.ts
-│   │   └── styles/global.css
-│   ├── tests/             # auth UI test (Vitest + Testing Library)
-│   └── vitest.config.ts
-└── server/                # API auth T09/T10, baca kuota T12, fitur berikutnya T13+
-    ├── package.json, tsconfig.json, tsconfig.build.json
-    ├── migrations/        # SQL migration terurut (0001 skema dasar, 0002 pengajuan/alokasi)
-    ├── tests/             # integration test Vitest (PostgreSQL nyata, berurutan)
+│   │   ├── features/auth/ # AuthContext, RequireAuth, RequireRole, roles
+│   │   ├── pages/         # LoginPage, StudentDashboard, KaprodiDashboard, NotFound
+│   │   ├── services/api.ts
+│   │   ├── styles/global.css
+│   │   └── types/{auth,application,allocation,lecturer}.ts
+│   └── tests/             # login, student dashboard, Kaprodi dashboard (Testing Library)
+└── server/                # REST API Express + PostgreSQL
+    ├── package.json, tsconfig.json, tsconfig.build.json, vitest.config.ts
+    ├── migrations/        # 0001 skema dasar, 0002 pengajuan/alokasi + constraint
+    ├── scripts/
+    │   └── concurrency-runner.ts   # npm run test:concurrency (hard problem)
+    ├── tests/
     │   ├── helpers/testDatabase.ts
-    │   ├── integration/{schema,applications,seed,auth,rbac,lecturers}.test.ts
+    │   ├── integration/  # schema, seed, auth, rbac, applications*, allocations,
+    │   │                 # lecturers, races, atomicRollback
     │   └── unit/ownership.test.ts
-    ├── vitest.config.ts
     └── src/
         ├── app.ts, index.ts
         ├── config/env.ts
-        ├── controllers/{healthController,authController,lecturerController}.ts
-        ├── services/{healthService,authService,lecturerService}.ts
-        ├── db/
-        │   ├── ping.ts        # verifikasi koneksi dev/test
-        │   ├── pool.ts        # pool runtime (dev/test)
-        │   ├── migrate.ts     # runner migration + checksum + advisory lock
-        │   ├── migrate-cli.ts # npm run db:migrate[:test]
-        │   ├── seed.ts        # fixture demo + guard reset test
-        │   └── seed-cli.ts    # npm run db:seed / db:reset:test
+        ├── controllers/  # health, auth, lecturer, lecturerAdmin, application, allocation
+        ├── db/           # pool, transaction, ping, migrate, seed (+ CLI)
         ├── errors/ApiError.ts
-        ├── middleware/{errorHandler,authenticate,authorize}.ts
-        ├── models/{user,lecturer}.ts
-        ├── repositories/{userRepository,lecturerRepository}.ts
-        ├── services/ownership.ts
-        ├── types/express.d.ts
-        └── routes/{index,health,auth,lecturers}.ts
+        ├── middleware/   # errorHandler, authenticate, authorize
+        ├── models/       # user, lecturer, application, allocation
+        ├── repositories/ # user, lecturer, lecturerAdmin, application, allocation
+        ├── routes/       # index, health, auth, lecturers, applications, allocations
+        ├── services/     # health, auth, lecturer, lecturerAdmin, application,
+        │                 # allocation, ownership
+        └── types/express.d.ts
 ```
 
-Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
-`docs/evidence/`.
+Bukti verifikasi disimpan di `docs/evidence/` (test mentah, audit, dan review gate).
 
 ## Konvensi kode
 
@@ -326,19 +436,40 @@ Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
 
 ## Keamanan dan keterbatasan saat ini
 
-- Tidak ada secret di repository. `.env` di-ignore dan terverifikasi tidak terlacak;
-  `.env.example` hanya berisi placeholder. Password database dan `JWT_SECRET` hanya
-  ada di `.env` lokal; jangan mencetak nilainya ke log.
-- Role runtime `aksara_app` tidak memiliki hak DDL; pembuatan schema/tabel dilakukan
-  melalui role migrasi pada T05–T06.
-- API autentikasi T09 sudah ada: login bcrypt + JWT HS256 15 menit, `/auth/me`, dan
-  rate limit login. Role dibaca ulang dari database. RBAC (`requireRole`) dan helper
-  kepemilikan pengajuan (404 untuk data mahasiswa lain) tersedia sejak T10. `GET /lecturers`
-  pada T12 mewajibkan autentikasi dan tersedia bagi kedua role; endpoint pengajuan yang
-  memakai ownership guard menyusul pada T14–T16. UI login, guard role, logout dan sesi memory
-  selesai pada T11; token tidak disimpan di browser storage. Akun demo fiktif hanya
-  untuk lokal/demo.
-- Integritas kuota/concurrency/rollback diuji pada PostgreSQL nyata (T25–T27) dan browser
-  E2E dua peran pada T28. `npm run test:e2e` me-reset database test (bukan dev); jangan
-  menjalankannya bersamaan dengan suite API karena memakai DB test yang sama. E2E bukan
-  pengganti uji race API dan tidak mencakup semua kombinasi input/aksesibilitas.
+- **Secret:** tidak ada secret nyata pada file tracked. `.env` di-ignore dan terverifikasi
+  tidak terlacak; `.env.example` hanya berisi placeholder. Password database dan
+  `JWT_SECRET` hanya ada di `.env` lokal; jangan mencetak nilainya ke log/issue. Audit T29
+  juga memverifikasi dependency produksi memakai lisensi permisif (MIT/ISC/BSD/Apache)
+  dan `npm audit` melaporkan 0 vulnerability saat audit dijalankan.
+- **Database:** role runtime `aksara_app` tidak memiliki hak DDL; schema/tabel dibuat lewat
+  role migrasi `aksara_migrator`. Database test terpisah dari development, dan reset hanya
+  diizinkan untuk nama database berakhiran `_test`.
+- **Autentikasi/otorisasi:** login bcrypt (cost 12) dengan pesan generik dan rate limit
+  10 percobaan gagal/15 menit/IP; JWT HS256 15 menit dengan algoritma, issuer, audience,
+  dan expiry diverifikasi; role selalu dibaca ulang dari database. Semua endpoint terlindungi
+  memakai bearer token, `requireRole`, dan ownership guard (data mahasiswa lain disamarkan
+  sebagai `404`).
+- **Integritas:** kuota bukan counter; kapasitas = jumlah baris `lecturer_slots`. Approval
+  mengunci pengajuan lalu dosen, membaca slot bebas setelah lock, dan commit hanya setelah
+  alokasi + metadata berhasil. Constraint FK/unique/partial index menolak alokasi keenam
+  dan penulisan parsial (lihat `docs/evidence/T30-hard-problem-review.md`).
+
+Keterbatasan yang diketahui (bukan klaim bebas risiko):
+
+- **Sesi hanya di memori:** refresh halaman menghapus sesi dan meminta login ulang; token
+  tidak disimpan di localStorage/sessionStorage/cookie.
+- **Tidak ada revocation token:** logout hanya membersihkan state klien, sedangkan token
+  stateless tetap valid sampai expiry (maksimal 15 menit).
+- **Rate limit per proses:** belum dibagi antar instance dan `trust proxy` belum diatur;
+  perlu ditinjau saat deployment di belakang reverse proxy.
+- **HTTPS/HSTS tidak ditegakkan aplikasi:** menjadi tanggung jawab deployment; `helmet`
+  mengaktifkan security header tetapi tidak memaksa TLS.
+- **Observability minimal:** error tak terduga dicatat sebagai pesan ringkas tanpa stack;
+  belum ada structured logging/metrics.
+- **E2E terbatas:** hanya Chromium, dua viewport (390×844 dan 1280×800), alur serial/stateful;
+  bukan pengganti uji race API dan tidak mencakup semua kombinasi input/aksesibilitas.
+- **Audit dependency manual:** `npm audit` belum menjadi gate CI; hasil bergantung pada
+  database advisory saat dijalankan.
+- **PostgreSQL bukan Windows Service:** server database harus dijalankan manual dengan
+  `pg_ctl` dan tidak auto-start saat boot.
+- **Akun demo fiktif** hanya untuk lokal/demo, jangan dipakai pada deployment publik.

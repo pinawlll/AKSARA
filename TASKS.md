@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 30/36 tugas (83%).
-**Tugas berikutnya:** T31 (menunggu konfirmasi pemilik proyek sebelum mulai).
+**Progres implementasi & validasi (termasuk gate):** 31/36 tugas (86%).
+**Tugas berikutnya:** T32 (menunggu konfirmasi pemilik proyek sebelum mulai).
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -86,7 +86,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 
 ### Fase 7 — Integrasi akhir dan persiapan presentasi
 
-- [ ] **T31 — Rapikan README dan instruksi setup/test.** Dep: T29–T30. Dokumentasikan prasyarat, env, instalasi, migration/seed, akun demo fiktif, run, test, concurrency runner dan keterbatasan. Selesai jika setup ulang dapat diikuti pada environment bersih atau keterbatasan verifikasi diselesaikan.
+- [x] **T31 — Rapikan README dan instruksi setup/test.** Dep: T29–T30. Dokumentasikan prasyarat, env, instalasi, migration/seed, akun demo fiktif, run, test, concurrency runner dan keterbatasan. Selesai jika setup ulang dapat diikuti pada environment bersih atau keterbatasan verifikasi diselesaikan.
 - [ ] **T32 — Dokumentasi bukti dan traceability.** Dep: T30–T31. Simpan bukti tes, FR/NFR mapping, ringkasan arsitektur/ERD dan catatan 30% Hard Problem. Selesai jika klaim dapat ditelusuri ke output nyata; tidak ada secret.
 - [ ] **T33 — Siapkan skenario demo ekstrem.** Dep: T32. Siapkan fixture 4/5, tiga mahasiswa dan runner, demonstrasikan 1 sukses/2 gagal, SQL akhir, rollback dan alasan constraint. Selesai jika dry run berhasil; bukan hanya happy path.
 - [ ] **T34 — Final regression dan repository hygiene.** Dep: T31–T33. Jalankan seluruh suite dan build akhir, cek git diff/status, empat Markdown di root, lockfile, migration, seed, README dan evidence. Selesai jika deliverables lengkap dan tidak ada regresi.
@@ -920,6 +920,45 @@ Bukti: docs/evidence/T30-hard-problem-review.md beserta tiga file output mentah.
 Batas: demo memakai DB test dan data seed fiktif; concurrency demo 3 putaran
   (bukti 20 putaran ada di T25); rollback disimulasikan via trigger DB test.
 Tugas berikutnya: T31 (menunggu konfirmasi pemilik proyek sebelum mulai).
+```
+
+### Log 24 — T31
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T31
+Status: DONE
+File berubah: README.md, docs/evidence/T31-readme-setup.md (baru), TASKS.md.
+  Tidak ada perubahan kode produksi.
+Perintah/verifikasi aktual:
+  - npm run db:ping --workspace server -> 4/4 OK (dev/test, app/migrator).
+  - npm run db:migrate:test --workspace server -> 0 migration baru, 2 sudah
+    diterapkan.
+  - npm run db:reset:test --workspace server -> seed bersih 8 pengguna,
+    3 dosen, 8 slot, 7 pengajuan, 4 alokasi.
+  - npm run verify -> lulus; lint, format, typecheck; server 14 file/82 test,
+    client 3 file/18 test (exit 0).
+  - npm run test:e2e -> 5/5 PASS (Chromium, exit 0).
+  - NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=1
+    -> lulus; database aksara_test, fixtureCleanupVerified=true, 200 + 2x409,
+    capacity=5 allocated=5 pending=2 duplicate_students=0 distinct_slots=5.
+  - Pemeriksaan tautan lokal README -> semua resolve; code fence 24 (genap).
+Hasil aktual:
+  - README diperbarui: status 30/36, koreksi ESLint 10.16, bagian baru
+    "Setup dari nol" (dependency -> .env -> PostgreSQL -> role/database ->
+    ping/migrate/seed -> run), tabel 11 variabel .env (tanpa nilai nyata),
+    bagian "Pengujian" (race/rollback/constraint + concurrency 1/20 putaran),
+    daftar kode error aktual, struktur repository sinkron, dan bagian keamanan/
+    keterbatasan ditulis ulang (sesi memory-only, tanpa revocation, rate limit
+    per proses, HTTPS/HSTS deployment, observability, E2E terbatas, audit
+    manual, PostgreSQL bukan service).
+  - Semua perintah yang didokumentasikan dieksekusi ulang dan lulus.
+Bukti: docs/evidence/T31-readme-setup.md.
+Batas: tidak ada mesin kedua yang benar-benar bersih; verifikasi dilakukan
+  dengan mengeksekusi seluruh urutan perintah pada lingkungan pengembangan ini
+  dan memakai SQL role/database dari log T03 (10/10 pemeriksaan hak akses).
+Tugas berikutnya: T32 (menunggu konfirmasi pemilik proyek sebelum mulai).
 ```
 
 ## 6. Catatan khusus untuk agent baru
