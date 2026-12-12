@@ -1,4 +1,21 @@
+import type { AllocationListItem } from '../types/allocation';
 import type { AuthUser, LoginResponse } from '../types/auth';
+import type {
+  ApplicationListItem,
+  ApprovedApplication,
+  RejectedApplication,
+  SubmittedApplication,
+} from '../types/application';
+import type { LecturerQuota } from '../types/lecturer';
+
+export interface KaprodiApplication {
+  readonly id: string;
+  readonly title: string;
+  readonly status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  readonly lecturerName: string;
+  readonly studentIdentifier: string;
+  readonly studentName: string;
+}
 
 const API_BASE = '/api/v1';
 
@@ -85,4 +102,86 @@ export async function loginRequest(identifier: string, password: string): Promis
  */
 export async function fetchCurrentUser(token: string): Promise<AuthUser> {
   return request<AuthUser>('/auth/me', { method: 'GET' }, token);
+}
+
+export async function fetchLecturers(token: string): Promise<LecturerQuota[]> {
+  return request<LecturerQuota[]>('/lecturers', { method: 'GET' }, token);
+}
+
+export async function fetchMyApplications(token: string): Promise<ApplicationListItem[]> {
+  return request<ApplicationListItem[]>('/applications/me?limit=100', { method: 'GET' }, token);
+}
+
+export async function submitApplication(
+  token: string,
+  input: { readonly title: string; readonly proposalSummary: string; readonly lecturerId: string },
+): Promise<SubmittedApplication> {
+  return request<SubmittedApplication>(
+    '/applications',
+    { method: 'POST', body: JSON.stringify(input) },
+    token,
+  );
+}
+
+export async function fetchKaprodiApplications(token: string): Promise<KaprodiApplication[]> {
+  return request<KaprodiApplication[]>(
+    '/applications?status=PENDING&limit=100',
+    { method: 'GET' },
+    token,
+  );
+}
+
+export async function createLecturer(
+  token: string,
+  input: { readonly lecturerCode: string; readonly name: string; readonly capacity: number },
+): Promise<LecturerQuota> {
+  return request<LecturerQuota>(
+    '/lecturers',
+    { method: 'POST', body: JSON.stringify(input) },
+    token,
+  );
+}
+
+export async function updateLecturer(
+  token: string,
+  id: string,
+  input: { readonly lecturerCode?: string; readonly name?: string },
+): Promise<LecturerQuota> {
+  return request<LecturerQuota>(
+    `/lecturers/${id}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    token,
+  );
+}
+
+export async function updateLecturerQuota(
+  token: string,
+  id: string,
+  capacity: number,
+): Promise<LecturerQuota> {
+  return request<LecturerQuota>(
+    `/lecturers/${id}/quota`,
+    { method: 'PUT', body: JSON.stringify({ capacity }) },
+    token,
+  );
+}
+
+export async function fetchAllocations(token: string): Promise<AllocationListItem[]> {
+  return request<AllocationListItem[]>('/allocations?limit=100', { method: 'GET' }, token);
+}
+
+export async function approveApplication(token: string, id: string): Promise<ApprovedApplication> {
+  return request<ApprovedApplication>(`/applications/${id}/approve`, { method: 'POST' }, token);
+}
+
+export async function rejectApplication(
+  token: string,
+  id: string,
+  reason: string,
+): Promise<RejectedApplication> {
+  return request<RejectedApplication>(
+    `/applications/${id}/reject`,
+    { method: 'POST', body: JSON.stringify({ reason }) },
+    token,
+  );
 }

@@ -8,17 +8,7 @@ pembimbing, serta membantu Kaprodi memvalidasi pengajuan dan mengatur kuota bimb
 Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, bukan oleh
 validasi UI.
 
-> **Status:** implementasi berjalan. Workspace dan tooling selesai pada **T02**,
-> konfigurasi PostgreSQL (DB dev/test terpisah, role runtime tanpa DDL) pada **T03**,
-> scaffold REST API (health endpoint, error handler) + kerangka React pada **T04**,
-> migration awal (`users`, `lecturers`, `lecturer_slots`) pada **T05**,
-> migration pengajuan/alokasi dengan constraint kuota pada **T06**, seed data
-> demo (akun fiktif, Dosen A 4/5) pada **T07**, gate review invariant DB pada
-> **T08**, API autentikasi login/JWT pada **T09**, RBAC/ownership guard pada
-> **T10**, UI login, sesi memory dan guard role pada **T11**, serta `GET /lecturers`
-> dengan kuota dari database pada **T12**. API pengelolaan dosen/kuota dan fitur
-> pengajuan/review/alokasi masih belum selesai (T13–T20). Bukti: `docs/evidence/T11-auth-ui.md`
-> dan `docs/evidence/T12-lecturers.md`.
+> **Status:** T26 race/lock-contention integration tests lulus: double approve, approve-vs-reject, duplicate submit, approve-vs-quota update, dan dosen berbeda; lock row dosen ditahan dari koneksi PostgreSQL terpisah. Server 77/77 dan client 18/18 test lulus; build lulus. T27 berikutnya menguji rollback paksa. Bukti: `docs/evidence/T26-concurrency-races.md`.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -73,8 +63,9 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run format` | Prettier menulis ulang format |
 | `npm run format:check` | Cek format tanpa mengubah file |
 | `npm run typecheck` | `tsc --noEmit` di setiap workspace (strict) |
-| `npm run test` | Vitest di setiap workspace (43 test server + 10 test client) |
+| `npm run test` | Vitest di setiap workspace (server/client; jumlah test bertambah sesuai coverage) |
 | `npm run verify` | lint + format check + typecheck + test |
+| `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=1` | Smoke test concurrency API; hanya mengizinkan DB `_test`, fixture unik dibersihkan setelah tiap run |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
 | `npm run db:migrate --workspace server` | Terapkan migration ke database development |
 | `npm run db:migrate:test --workspace server` | Terapkan migration ke database test (wajib sebelum test integrasi) |
@@ -124,6 +115,67 @@ Endpoint ini memerlukan bearer token dan tersedia untuk role STUDENT maupun KAPR
 Setiap elemen `data` memuat `id`, `lecturerCode`, `name`, `capacity`, `allocated`, dan
 `remaining`. Kapasitas dihitung dari jumlah `lecturer_slots`, alokasi dari jumlah
 `allocations`, dan dosen tanpa slot tetap dikembalikan dengan kuota 0/0/0.
+
+Pengelolaan dosen hanya tersedia untuk role KAPRODI (semua endpoint perlu bearer token):
+
+| Method & route | Payload | Hasil |
+|---|---|---|
+| `POST /api/v1/lecturers` | `lecturerCode`, `name`, `capacity` (integer 0–1000) | `201`; dosen dan slot kapasitas awal dibuat atomik |
+| `PATCH /api/v1/lecturers/:id` | `lecturerCode` dan/atau `name` | `200`; kuota tetap |
+| `PUT /api/v1/lecturers/:id/quota` | `capacity` (integer 0–1000) | `200`; kapasitas diselaraskan dengan jumlah slot |
+
+Perubahan kuota mengunci row dosen dalam transaksi. Pengurangan hanya menghapus slot kosong;
+kapasitas di bawah jumlah alokasi aktif ditolak dengan `409 QUOTA_BELOW_ALLOCATED` tanpa
+mengubah kuota. Kode dosen duplikat ditolak dengan `409 LECTURER_CODE_EXISTS`.
+
+Submit pengajuan (T14) hanya untuk role STUDENT:
+
+```text
+POST /api/v1/applications
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"title":"Judul tugas akhir minimal lima karakter","proposalSummary":"Ringkasan proposal minimal dua puluh karakter.","lecturerId":"<uuid-dosen>"}
+```
+
+Identitas mahasiswa diambil dari token, bukan dari body. Input judul 5–200 karakter dan
+ringkasan 20–5000 karakter; input invalid menghasilkan `400 VALIDATION_ERROR`, dosen
+hilang `404 NOT_FOUND`, dan pengajuan aktif kedua `409 ACTIVE_APPLICATION_EXISTS`.
+Pengajuan yang berhasil berstatus `PENDING`, termasuk saat kuota dosen sudah penuh;
+submit tidak membuat alokasi atau mengambil slot.
+
+Baca riwayat/review pengajuan (T15):
+
+| Method & route | Role | Fungsi |
+|---|---|---|
+| `GET /api/v1/applications/me` | STUDENT | Riwayat milik mahasiswa pada token |
+| `GET /api/v1/applications` | KAPRODI | Daftar semua pengajuan |
+| `GET /api/v1/applications/:id` | pemilik/KAPRODI | Detail; akses mahasiswa lain disamarkan sebagai 404 |
+| `POST /api/v1/applications/:id/approve` | KAPRODI | Setujui PENDING dan alokasikan satu slot atomik |
+| `GET /api/v1/allocations` | KAPRODI | Daftar alokasi aktif dengan mahasiswa, dosen, slot, dan approver |
+
+Daftar menerima `status=PENDING|APPROVED|REJECTED`, `page` (default 1), dan `limit`
+(default 20, maksimum 100); respons menyertakan `meta` pagination. Status diturunkan dari
+`decision` dan keberadaan alokasi, bukan kolom status duplikat.
+
+Persetujuan mengunci row pengajuan lalu row dosen, mencari slot kosong dari database setelah
+lock dosen didapat, kemudian memasukkan alokasi beserta reviewer/waktu dalam satu transaksi.
+Approve tidak membuat slot. Respons sukses dikirim setelah commit; kuota penuh atau approve
+ulang menghasilkan `409 QUOTA_FULL` atau `409 APPLICATION_NOT_PENDING` tanpa alokasi parsial.
+
+Penolakan pengajuan (T16) hanya untuk KAPRODI:
+
+```text
+POST /api/v1/applications/:id/reject
+Authorization: Bearer ***
+Content-Type: application/json
+
+{"reason":"Topik belum sesuai dengan bidang dosen."}
+```
+
+Alasan wajib 3–500 karakter setelah trim. Hanya PENDING yang bisa ditolak; keputusan
+terminal menghasilkan `409 APPLICATION_NOT_PENDING`. Penolakan menyimpan identitas reviewer,
+waktu dan alasan tanpa menggunakan slot; mahasiswa dapat mengajukan kembali.
 
 ## Database lokal
 

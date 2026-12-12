@@ -101,6 +101,39 @@ async function allocate(
   );
 }
 
+async function expectSqlConstraint(
+  sqlState: string,
+  constraint: string,
+  sql: string,
+  values: unknown[] = [],
+): Promise<void> {
+  await client.query('savepoint expect_sql_constraint');
+  let caught: unknown;
+  try {
+    await client.query(sql, values);
+  } catch (error) {
+    caught = error;
+  }
+  await client.query('rollback to savepoint expect_sql_constraint');
+  expect(caught).toMatchObject({ code: sqlState, constraint });
+}
+
+async function allocationState() {
+  const result = await client.query<{
+    application_count: number;
+    allocation_count: number;
+    slot_count: number;
+    open_count: number;
+    rejected_count: number;
+  }>(`select
+    (select count(*)::integer from applications) as application_count,
+    (select count(*)::integer from allocations) as allocation_count,
+    (select count(*)::integer from lecturer_slots) as slot_count,
+    (select count(*)::integer from applications where decision = 'OPEN') as open_count,
+    (select count(*)::integer from applications where decision = 'REJECTED') as rejected_count`);
+  return result.rows[0];
+}
+
 beforeAll(async () => {
   await prepareTestDatabase();
   client = await createTestClient();
@@ -325,6 +358,82 @@ describe('alokasi: invariant slot dan konsistensi pengajuan', () => {
          values ($1, $2, $3, 2, $4)`,
         [application, student, lecturer, kaprodi],
       );
+    });
+  });
+
+  it('rejects direct allocation violations and preserves database state after each failure', async () => {
+    await withRollback(client, async () => {
+      const firstStudent = await createUser('STUDENT');
+      const secondStudent = await createUser('STUDENT');
+      const kaprodi = await createUser('KAPRODI');
+      const lecturer = await createLecturer(2);
+      const otherLecturer = await createLecturer(1);
+      const firstApplication = await createOpenApplication(firstStudent, lecturer);
+      const secondApplication = await createOpenApplication(secondStudent, lecturer);
+      const rejectedApplication = await createRejectedApplication(secondStudent, lecturer, kaprodi);
+      await allocate(firstApplication, firstStudent, lecturer, 1, kaprodi);
+      const initialState = await allocationState();
+
+      const invalidOperations: Array<{
+        readonly sqlState: string;
+        readonly constraint: string;
+        readonly sql: string;
+        readonly values: unknown[];
+      }> = [
+        {
+          sqlState: '23503',
+          constraint: 'allocations_slot_fk',
+          sql: `insert into allocations (application_id, student_id, lecturer_id, slot_no, approved_by)
+                values ($1, $2, $3, 99, $4)`,
+          values: [secondApplication, secondStudent, lecturer, kaprodi],
+        },
+        {
+          sqlState: '23505',
+          constraint: 'allocations_slot_unique',
+          sql: `insert into allocations (application_id, student_id, lecturer_id, slot_no, approved_by)
+                values ($1, $2, $3, 1, $4)`,
+          values: [secondApplication, secondStudent, lecturer, kaprodi],
+        },
+        {
+          sqlState: '23505',
+          constraint: 'allocations_student_id_unique',
+          sql: `insert into allocations (application_id, student_id, lecturer_id, slot_no, approved_by)
+                values ($1, $2, $3, 2, $4)`,
+          values: [secondApplication, firstStudent, lecturer, kaprodi],
+        },
+        {
+          sqlState: '23503',
+          constraint: 'allocations_application_consistency_fk',
+          sql: `insert into allocations (application_id, student_id, lecturer_id, slot_no, approved_by)
+                values ($1, $2, $3, 1, $4)`,
+          values: [secondApplication, secondStudent, otherLecturer, kaprodi],
+        },
+        {
+          sqlState: '23503',
+          constraint: 'allocations_application_consistency_fk',
+          sql: `insert into allocations (application_id, student_id, lecturer_id, slot_no, approved_by)
+                values ($1, $2, $3, 2, $4)`,
+          values: [rejectedApplication, secondStudent, lecturer, kaprodi],
+        },
+      ];
+
+      for (const operation of invalidOperations) {
+        await expectSqlConstraint(
+          operation.sqlState,
+          operation.constraint,
+          operation.sql,
+          operation.values,
+        );
+        expect(await allocationState()).toEqual(initialState);
+      }
+
+      await expectSqlConstraint(
+        '23503',
+        'allocations_slot_fk',
+        'delete from lecturer_slots where lecturer_id = $1 and slot_no = 1',
+        [lecturer],
+      );
+      expect(await allocationState()).toEqual(initialState);
     });
   });
 

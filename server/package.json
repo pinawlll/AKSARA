@@ -15,7 +15,8 @@
     "db:seed": "tsx src/db/seed-cli.ts",
     "db:seed:test": "tsx src/db/seed-cli.ts --test",
     "db:reset:test": "tsx src/db/seed-cli.ts --test --reset",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "test:concurrency": "tsx scripts/concurrency-runner.ts"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

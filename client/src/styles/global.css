@@ -321,6 +321,59 @@ a {
   color: var(--color-ink-muted);
 }
 
+/* ---- Daftar domain & keputusan Kaprodi ---- */
+
+.data-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.data-list > li {
+  display: grid;
+  gap: 0.55rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.data-list > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.data-list span {
+  color: var(--color-ink-muted);
+  font-size: 0.9rem;
+}
+
+.status {
+  width: fit-content;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534 !important;
+  font-size: 0.75rem !important;
+  font-weight: 700;
+}
+
+.status--pending {
+  background: #fef3c7;
+  color: #92400e !important;
+}
+
+.status--rejected {
+  background: var(--color-error-soft);
+  color: var(--color-error) !important;
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .button {
     transition: background-color 150ms ease;
