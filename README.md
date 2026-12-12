@@ -8,7 +8,7 @@ pembimbing, serta membantu Kaprodi memvalidasi pengajuan dan mengatur kuota bimb
 Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, bukan oleh
 validasi UI.
 
-> **Status:** **34/36 tugas selesai** (termasuk gate T30 yang disetujui pemilik proyek). Traceability FR/NFR/BR tersedia di `docs/TRACEABILITY.md`. Audit T29 tidak menemukan temuan kritis (`npm audit` 0 vulnerability), bukti hard problem T30 mencakup concurrency 1 sukses + 2 `QUOTA_FULL`, SQL sebelum/sesudah, penolakan alokasi ke-6 oleh FK/unique constraint, serta rollback paksa tanpa jejak parsial, dan demo ekstrem T33 menjalankan 3 approve paralel pada seed 4/5 dengan hasil 1 sukses + 2 `QUOTA_FULL` serta state akhir tidak berubah. Regresi akhir T34: verify (server 82/82, client 18/18), build, E2E Chromium 5/5, concurrency 20/20, demo, dan audit 0 vulnerability lulus; higiene repo bersih. Bukti lengkap: `docs/evidence/`.
+> **Status:** **35/36 tugas selesai**; review kesiapan presentasi (T35) **disetujui pemilik proyek**. Traceability FR/NFR/BR tersedia di `docs/TRACEABILITY.md`. Audit T29 tidak menemukan temuan kritis (`npm audit` 0 vulnerability), bukti hard problem T30 mencakup concurrency 1 sukses + 2 `QUOTA_FULL`, SQL sebelum/sesudah, penolakan alokasi ke-6 oleh FK/unique constraint, serta rollback paksa tanpa jejak parsial, dan demo ekstrem T33 menjalankan 3 approve paralel pada seed 4/5 dengan hasil 1 sukses + 2 `QUOTA_FULL` serta state akhir tidak berubah. Regresi akhir T34: verify (server 82/82, client 18/18), build, E2E Chromium 5/5, concurrency 20/20, demo, dan audit 0 vulnerability lulus; higiene repo bersih. Bukti lengkap: `docs/evidence/`.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 

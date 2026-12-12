@@ -131,6 +131,7 @@ Skenario wajib (`REQUIREMENTS.md` §8): Dosen A kuota 5, sudah 4 mahasiswa, 3 pe
 | Traceability | `T32-traceability.md` | Verifikasi path, jumlah test, nama constraint, dan batas klaim |
 | Dokumentasi | `T31-readme-setup.md` | README/setup dari nol dan verifikasi perintah |
 | Regresi akhir | `T34-final-regression.md`, `T34-e2e-output.txt`, `T34-concurrency-output.txt`, `T34-demo-output.txt` | Verify/build/E2E/concurrency 20 putaran/demo/audit + higiene repo |
+| Gate presentasi | `T35-presentation-review.md` | Persetujuan pemilik proyek atas kesiapan presentasi & rilis |
 
 ## 8. Verifikasi terakhir (dapat diulang)
 

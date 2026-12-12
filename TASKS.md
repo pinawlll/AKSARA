@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 34/36 tugas (94%).
-**Tugas berikutnya:** T35 (HUMAN REVIEW — menunggu review pemilik proyek; agent tidak boleh mencentangnya).
+**Progres implementasi & validasi (termasuk gate):** 35/36 tugas (97%).
+**Tugas berikutnya:** T36 (handoff final — menunggu konfirmasi pemilik proyek sebelum mulai).
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -90,7 +90,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 - [x] **T32 — Dokumentasi bukti dan traceability.** Dep: T30–T31. Simpan bukti tes, FR/NFR mapping, ringkasan arsitektur/ERD dan catatan 30% Hard Problem. Selesai jika klaim dapat ditelusuri ke output nyata; tidak ada secret.
 - [x] **T33 — Siapkan skenario demo ekstrem.** Dep: T32. Siapkan fixture 4/5, tiga mahasiswa dan runner, demonstrasikan 1 sukses/2 gagal, SQL akhir, rollback dan alasan constraint. Selesai jika dry run berhasil; bukan hanya happy path.
 - [x] **T34 - Final regression dan repository hygiene.** Dep: T31–T33. Jalankan seluruh suite dan build akhir, cek git diff/status, empat Markdown di root, lockfile, migration, seed, README dan evidence. Selesai jika deliverables lengkap dan tidak ada regresi.
-- [ ] **T35 — Review kesiapan presentasi dan rilis (HUMAN REVIEW).** Dep: T34. Pemilik proyek memeriksa demo, memahami arsitektur dan mekanisme 30% serta menyetujui kesiapan. Selesai jika persetujuan nyata tercatat; perbaikan wajib ditangani sebelum gate dicentang.
+- [x] **T35 - Review kesiapan presentasi dan rilis (HUMAN REVIEW).** Dep: T34. Pemilik proyek memeriksa demo, memahami arsitektur dan mekanisme 30% serta menyetujui kesiapan. Selesai jika persetujuan nyata tercatat; perbaikan wajib ditangani sebelum gate dicentang.
 - [ ] **T36 — Handoff final.** Dep: T35. Catat status akhir seluruh tes, file, keterbatasan, cara menjalankan dan langkah demo. Selesai jika repository siap diserahkan, progress dihitung ulang dan tidak ada klaim pekerjaan yang belum dilakukan. Push/publikasi hanya jika pemilik proyek mengizinkan.
 
 ## 4. Matriks uji penerimaan minimum
@@ -1086,6 +1086,40 @@ Batas: dijalankan pada lingkungan pengembangan ini (bukan mesin kedua yang
   scan secret berbasis pola.
 Tugas berikutnya: T35 (HUMAN REVIEW — berhenti dan minta review pemilik
   proyek; agent tidak boleh mencentang gate ini).
+```
+
+### Log 28 — T35
+
+```text
+Tanggal/waktu: 2026-12-13
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T35 (HUMAN REVIEW)
+Status: DONE — disetujui pemilik proyek
+File berubah: docs/evidence/T35-presentation-review.md (baru), TASKS.md.
+  Tidak ada perubahan kode produksi.
+Materi review yang disajikan:
+  - Arsitektur 3-tier dan pemisahan controller/service/repository.
+  - Model data dan invariant (kapasitas = jumlah slot; FK/unique/partial
+    index; FK konsistensi + CHECK OPEN).
+  - Mekanisme 30%: lock pengajuan -> lock dosen -> cari slot setelah lock ->
+    insert alokasi dalam satu transaksi; 409 QUOTA_FULL.
+  - Bukti demo ekstrem T33/T34: seed 4/5 + 3 approve paralel -> 1x200 +
+    2x409; SQL akhir 5/5; penolakan 23503 allocations_slot_fk dan
+    23505 allocations_slot_unique; stateUnchanged=true.
+  - Regresi T34: verify 82/82 server + 18/18 client, build, E2E 5/5,
+    concurrency 20/20, audit 0 vulnerability.
+  - Keterbatasan: sesi memory-only, tanpa revocation token, rate limit per
+    proses, HTTPS/HSTS deployment, observability minimal, E2E Chromium/serial,
+    audit manual, PostgreSQL portable, akun demo fiktif, tanpa mesin kedua.
+Hasil aktual:
+  - Pemilik proyek menyatakan "Setujui T35" pada 2026-12-13 setelah meninjau
+    materi di atas; tidak ada perbaikan wajib yang diminta.
+Persetujuan manusia: dicatat di docs/evidence/T35-presentation-review.md
+  bagian 3 (pernyataan eksplisit pemilik proyek).
+Bukti: docs/evidence/T35-presentation-review.md.
+Batas: persetujuan berdasarkan bukti repository; bukan jaminan bebas bug pada
+  lingkungan lain dan tidak menggantikan handoff final T36.
+Tugas berikutnya: T36 (handoff final — menunggu konfirmasi pemilik proyek).
 ```
 
 ## 6. Catatan khusus untuk agent baru
