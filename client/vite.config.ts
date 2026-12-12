@@ -10,7 +10,8 @@ export default defineConfig({
       // Origin konsisten saat development: klien memanggil /api dan Vite
       // meneruskannya ke Express tanpa perlu CORS di browser.
       '/api': {
-        target: 'http://127.0.0.1:3000',
+        // E2E memakai port API terpisah; default tetap 3000 untuk `npm run dev`.
+        target: process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
         changeOrigin: true,
       },
     },

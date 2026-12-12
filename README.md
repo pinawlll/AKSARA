@@ -8,7 +8,7 @@ pembimbing, serta membantu Kaprodi memvalidasi pengajuan dan mengatur kuota bimb
 Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, bukan oleh
 validasi UI.
 
-> **Status:** T26 race/lock-contention integration tests lulus: double approve, approve-vs-reject, duplicate submit, approve-vs-quota update, dan dosen berbeda; lock row dosen ditahan dari koneksi PostgreSQL terpisah. Server 77/77 dan client 18/18 test lulus; build lulus. T27 berikutnya menguji rollback paksa. Bukti: `docs/evidence/T26-concurrency-races.md`.
+> **Status:** T27 rollback atomik dan T28 E2E dua peran lulus. Rollback paksa setelah insert alokasi serta di tengah perubahan slot mengembalikan state/metadata/kapasitas tanpa jejak parsial; E2E Chromium (5 skenario) mencakup login dua peran, route guard, submit, approve, konflik kuota penuh 409, reject, logout, dan responsivitas. Server 82/82, client 18/18, E2E 5/5 test lulus; build lulus. Bukti: `docs/evidence/T27-atomic-rollback.md` dan `docs/evidence/T28-e2e-two-roles.md`.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -31,7 +31,7 @@ dan dokumen berbeda, laporkan sebagai konflik; jangan mengubah requirement agar 
 | Database | PostgreSQL 17.12 (binaries resmi EDB, dijalankan lokal sebagai proses user) |
 | Auth | bcrypt 6.0, JWT `jsonwebtoken` 9.0 (akses token di memory klien) |
 | Validasi | zod 4.6 |
-| Pengujian | Vitest 5.1, Testing Library 16.3, Supertest 7.3 (Playwright menyusul pada T28) |
+| Pengujian | Vitest 5.1, Testing Library 16.3, Supertest 7.3, Playwright 1.66 (Chromium) |
 | Tooling | npm workspaces, ESLint 9 (flat config), Prettier 3 |
 
 Versi di atas adalah hasil `npm ls` setelah instalasi nyata; `package-lock.json` adalah
@@ -64,6 +64,7 @@ Semua dependency workspace (`server/`, `client/`) dipasang dari root.
 | `npm run format:check` | Cek format tanpa mengubah file |
 | `npm run typecheck` | `tsc --noEmit` di setiap workspace (strict) |
 | `npm run test` | Vitest di setiap workspace (server/client; jumlah test bertambah sesuai coverage) |
+| `npm run test:e2e` | Browser E2E Playwright (Chromium) terhadap API + DB `aksara_test`; reset seed otomatis |
 | `npm run verify` | lint + format check + typecheck + test |
 | `NODE_ENV=test npm run test:concurrency --workspace server -- --rounds=1` | Smoke test concurrency API; hanya mengizinkan DB `_test`, fixture unik dibersihkan setelah tiap run |
 | `npm run db:ping --workspace server` | Verifikasi 4 koneksi DB (dev/test, app/migration) |
@@ -102,8 +103,8 @@ curl http://localhost:3000/api/v1/auth/me -H "Authorization: Bearer <accessToken
 Token JWT HS256 berlaku 15 menit; role selalu dibaca ulang dari database. Percobaan
 login gagal dibatasi 10 kali per 15 menit per IP (429). UI login T11 menggunakan endpoint
 ini; access token hanya berada di state React, logout menghapus sesi dari memori dan tidak
-mencabut token di server. Refresh halaman meminta login ulang. Test UI saat ini memakai
-fetch mock; browser E2E dijadwalkan pada T28.
+mencabut token di server. Refresh halaman meminta login ulang. Test UI unit memakai fetch
+mock; browser E2E Playwright tersedia (lihat [E2E (Playwright)](#e2e-playwright)).
 
 API baca dosen dan kuota (T12):
 
@@ -177,6 +178,25 @@ Alasan wajib 3–500 karakter setelah trim. Hanya PENDING yang bisa ditolak; kep
 terminal menghasilkan `409 APPLICATION_NOT_PENDING`. Penolakan menyimpan identitas reviewer,
 waktu dan alasan tanpa menggunakan slot; mahasiswa dapat mengajukan kembali.
 
+## E2E (Playwright)
+
+Browser E2E dua peran memakai Chromium dan menjalankan aplikasi nyata (API + Vite) terhadap
+database **test** pada port terpisah (API 3100, web 5174):
+
+```bash
+npx playwright install chromium   # sekali per mesin; browser disimpan di luar repo
+npm run test:e2e
+```
+
+`e2e/global-setup.ts` menerapkan migration test lalu `db:reset:test`, sehingga suite selalu
+mulai dari fixture seed bersih; reset ditolak untuk database yang namanya tidak berakhiran
+`_test`. API E2E berjalan dengan `NODE_ENV=test` dan `DATABASE_URL` diarahkan ke DB test,
+jadi data development tidak tersentuh. Skenario berjalan serial: login kedua peran, route
+guard, submit, approve, konflik kuota penuh (`409`), reject, logout, dan responsivitas pada
+lebar 390 px. Jangan menjalankan `npm run test:e2e` bersamaan dengan `npm test` karena
+keduanya memakai DB test yang sama. Screenshot/trace kegagalan ada di `test-results/`
+(di-ignore git); `npm run verify` tidak menjalankan E2E agar tidak mewajibkan browser.
+
 ## Database lokal
 
 Mesin pengembangan ini tidak mengizinkan elevasi (UAC), sehingga PostgreSQL 17.12
@@ -244,6 +264,8 @@ AKSARA/
 ├── README.md
 ├── .env.example           # placeholder, tanpa secret nyata
 ├── package.json           # npm workspaces + script orkestrasi
+├── playwright.config.ts   # E2E: port 3100/5174, DB test, Chromium
+├── e2e/                   # global setup (seed reset) + spec dua peran
 ├── eslint.config.js, .prettierrc.json
 ├── client/                # React SPA (auth UI T11; fitur domain UI T17+)
 │   ├── index.html
@@ -316,5 +338,7 @@ Folder `tests/e2e/` dibuat pada T28, dan bukti verifikasi disimpan di
   memakai ownership guard menyusul pada T14–T16. UI login, guard role, logout dan sesi memory
   selesai pada T11; token tidak disimpan di browser storage. Akun demo fiktif hanya
   untuk lokal/demo.
-- Belum ada hasil pengujian integritas kuota/concurrency; klaim tersebut hanya boleh
-  dibuat setelah T25–T30 dengan PostgreSQL nyata dan bukti di `docs/evidence/`.
+- Integritas kuota/concurrency/rollback diuji pada PostgreSQL nyata (T25–T27) dan browser
+  E2E dua peran pada T28. `npm run test:e2e` me-reset database test (bukan dev); jangan
+  menjalankannya bersamaan dengan suite API karena memakai DB test yang sama. E2E bukan
+  pengganti uji race API dan tidak mencakup semua kombinasi input/aksesibilitas.

@@ -122,6 +122,7 @@ a {
 .form__field {
   display: grid;
   gap: 0.35rem;
+  min-width: 0;
 }
 
 .form__label {
@@ -130,6 +131,8 @@ a {
 }
 
 .form__input {
+  width: 100%;
+  max-width: 100%;
   min-height: 44px;
   padding: 0.65rem 0.8rem;
   border: 1px solid #cbd5e1;
@@ -292,11 +295,13 @@ a {
 
 .dashboard__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  /* `min()` mencegah track minimum melebihi lebar kontainer pada layar sempit. */
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: 1.25rem;
 }
 
 .panel {
+  min-width: 0;
   padding: 1.5rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
@@ -336,6 +341,7 @@ a {
   gap: 0.55rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
 }
 
 .data-list > li:last-child {

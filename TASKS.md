@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 27/36 tugas (75%).
-**Tugas berikutnya:** T28.
+**Progres implementasi & validasi (termasuk gate):** 28/36 tugas (78%).
+**Tugas berikutnya:** T29.
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -80,7 +80,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 - [x] **T25 — Uji utama 4/5 + 3 request simultan.** Dep: T24. Submit tiga PENDING paralel, lalu approve paralel; ulang minimal 20 putaran. Selesai jika setiap putaran tepat 1×200, 2×409 QUOTA_FULL, akhir 5/5, 2 PENDING dan tidak ada alokasi duplikat; simpan output aktual tiap putaran.
 - [x] **T26 — Uji race tambahan dan lock contention.** Dep: T24–T25. Tahan lock per dosen pada koneksi terpisah untuk memastikan contention; uji double approve, approve vs reject, submit ganda, approve vs quota update, dosen berbeda. Selesai jika hasil sesuai urutan serial yang sah, kapasitas tidak dilanggar dan konflik tidak menghasilkan 500 tak terduga.
 - [x] **T27 — Uji rollback atomik.** Dep: T23,T25–T26. Paksa kegagalan setelah insert alokasi sebelum commit pada integration test; paksa kegagalan tengah perubahan slot. Selesai jika state/metadata/kapasitas kembali utuh, tidak ada sukses palsu dan tidak ada fault injection pada endpoint production.
-- [ ] **T28 — E2E dua peran.** Dep: T20,T22,T25–T27. Jalankan browser test login, pengajuan, review, approve/reject, konflik penuh, logout, route guard dan responsivitas. Selesai jika semua skenario UI yang diwajibkan lulus atau blocker diselesaikan.
+- [x] **T28 — E2E dua peran.** Dep: T20,T22,T25–T27. Jalankan browser test login, pengajuan, review, approve/reject, konflik penuh, logout, route guard dan responsivitas. Selesai jika semua skenario UI yang diwajibkan lulus atau blocker diselesaikan.
 - [ ] **T29 — Audit kualitas, keamanan dan technical debt.** Dep: T21–T28. Jalankan lint, typecheck, unit/integration, build, dependency audit dan scan statis tersedia; review secret, lisensi, error handling dan query. Selesai jika tidak ada temuan kritis terbuka, hasil/keterbatasan tercatat dan regresi lulus.
 - [ ] **T30 — Review bukti hard problem (HUMAN REVIEW).** Dep: T23–T29. Tunjukkan output concurrency, SQL sebelum/sesudah, rollback, constraint dan explain mengapa DB menolak alokasi keenam. Selesai jika pemilik proyek menyetujui bukti nyata; agent tidak boleh mengklaim lulus atas nama manusia.
 
@@ -790,6 +790,46 @@ Bukti: docs/evidence/T27-atomic-rollback.md.
 Batas: kegagalan disimulasikan di level database pada DB test; bukan crash
   proses/jaringan/disk dan bukan pengganti uji beban T25-T26.
 Tugas berikutnya: T28 (menunggu konfirmasi pemilik proyek sebelum mulai).
+```
+
+### Log 21 — T28
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T28
+Status: DONE
+File berubah: playwright.config.ts, e2e/global-setup.ts, e2e/two-roles.spec.ts
+  (baru), client/vite.config.ts, client/src/styles/global.css, package.json,
+  package-lock.json, .prettierignore, README.md, TASKS.md,
+  docs/evidence/T28-e2e-two-roles.md (baru).
+Perintah/verifikasi aktual:
+  - npm install -D @playwright/test
+  - npx playwright install chromium (Chromium 1259, di luar repo)
+  - npm run test:e2e -> 5/5 PASS (dijalankan 3x, termasuk setelah format)
+  - npm run verify -> lulus; server 14 file/82 test, client 3 file/18 test
+  - npm run build -> lulus; server tsc + Vite 36 modul
+Hasil aktual:
+  - E2E Chromium pada API port 3100 + Vite port 5174 dengan NODE_ENV=test dan
+    DATABASE_URL diarahkan ke aksara_test; global setup menjalankan
+    db:migrate:test + db:reset:test (seed bersih, reset ditolak untuk non-_test).
+  - Skenario lulus: anonim -> login; login mahasiswa + guard peran + responsif
+    390px + logout; Kaprodi reject (UI refresh); mahasiswa submit baru (riwayat
+    PENDING); Kaprodi approve 200 + slot 5, approve berikutnya 409 alert
+    "Kuota dosen sudah penuh." tetap PENDING, reject, logout.
+  - Temuan nyata yang diperbaiki: (a) guard peran tidak bisa diuji via reload
+    karena sesi memang hanya di memori -> test memakai navigasi SPA popstate;
+    (b) overflow horizontal 7px pada 390px akibat minmax(16rem) dan select
+    panjang -> CSS diperbaiki (minmax(min(16rem,100%),1fr), min-width:0,
+    input width/max-width 100%, overflow-wrap) lalu diuji ulang sampai lulus.
+Bukti: docs/evidence/T28-e2e-two-roles.md; test-results/trace tersedia saat
+  kegagalan (di-ignore git).
+Persetujuan manusia: pemilik proyek menyetujui rencana T28 dan unduhan
+  Chromium (2026-12-12).
+Batas: hanya Chromium dan dua viewport; alur serial/stateful sehingga suite
+  harus dijalankan utuh; test:e2e tidak termasuk npm run verify dan tidak boleh
+  paralel dengan npm test (DB test sama); bukan pengganti uji race/rollback API.
+Tugas berikutnya: T29 (menunggu konfirmasi pemilik proyek sebelum mulai).
 ```
 
 ## 6. Catatan khusus untuk agent baru
