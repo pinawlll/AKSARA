@@ -90,12 +90,14 @@ Snapshot jumlah tabel setelah setiap penolakan identik dengan sebelum operasi (t
 
 ## F. Yang perlu diverifikasi pemilik proyek
 
-- [ ] Output concurrency menunjukkan **1 sukses + 2 gagal** `QUOTA_FULL` per putaran, total 5/5, tanpa duplikasi.
-- [ ] SQL sebelum/sesudah menunjukkan `allocated` naik hanya pada approval sukses, dan penolakan tidak mengubah state.
-- [ ] Penjelasan penolakan alokasi ke-6 dapat diterima: tidak ada slot fisik (FK) dan slot unik (constraint).
-- [ ] Bukti rollback meyakinkan: state/metadata/kapasitas kembali utuh setelah kegagalan paksa.
-- [ ] Constraint database menolak kasus tidak valid dengan SQLSTATE/nama constraint yang diharapkan.
-- [ ] Tidak ada klaim yang melampaui output nyata di atas.
+- [x] Output concurrency menunjukkan **1 sukses + 2 gagal** `QUOTA_FULL` per putaran, total 5/5, tanpa duplikasi.
+- [x] SQL sebelum/sesudah menunjukkan `allocated` naik hanya pada approval sukses, dan penolakan tidak mengubah state.
+- [x] Penjelasan penolakan alokasi ke-6 dapat diterima: tidak ada slot fisik (FK) dan slot unik (constraint).
+- [x] Bukti rollback meyakinkan: state/metadata/kapasitas kembali utuh setelah kegagalan paksa.
+- [x] Constraint database menolak kasus tidak valid dengan SQLSTATE/nama constraint yang diharapkan.
+- [x] Tidak ada klaim yang melampaui output nyata di atas.
+
+Checklist diverifikasi ulang dan dicentang pada 2026-12-13 setelah pemilik proyek menyetujui T30; seluruh item sudah dicocokkan dengan output mentah.
 
 **Keputusan pemilik proyek:** [x] Disetujui · [ ] Perlu perbaikan
 Tanggal & catatan persetujuan: 2026-12-12 — pemilik proyek menyetujui bukti hard problem melalui sesi chat (concurrency, SQL sebelum/sesudah, penolakan alokasi ke-6, rollback, constraint).
