@@ -132,13 +132,14 @@ Skenario wajib (`REQUIREMENTS.md` §8): Dosen A kuota 5, sudah 4 mahasiswa, 3 pe
 | Dokumentasi | `T31-readme-setup.md` | README/setup dari nol dan verifikasi perintah |
 | Regresi akhir | `T34-final-regression.md`, `T34-e2e-output.txt`, `T34-concurrency-output.txt`, `T34-demo-output.txt` | Verify/build/E2E/concurrency 20 putaran/demo/audit + higiene repo |
 | Gate presentasi | `T35-presentation-review.md` | Persetujuan pemilik proyek atas kesiapan presentasi & rilis |
+| Handoff final | `T36-handoff.md` | Status akhir 36/36, verifikasi ulang, higiene, batas handoff |
 
 ## 8. Verifikasi terakhir (dapat diulang)
 
 | Perintah | Hasil terakhir | Tanggal |
 | --- | --- | --- |
 | `npm run db:ping --workspace server` | 4/4 OK (dev/test, app/migration) | 2026-12-13 (T34) |
-| `npm run verify` | Lulus; server 14 file/82 test, client 3 file/18 test; lint/format/typecheck | 2026-12-13 (T34) |
+| `npm run verify` | Lulus; server 14 file/82 test, client 3 file/18 test; lint/format/typecheck | 2026-12-13 (T36) |
 | `npm run build` | Lulus; server `tsc` + Vite 36 modul | 2026-12-13 (T34) |
 | `npm run test:e2e` | 5/5 PASS (Chromium) | 2026-12-13 (T34) |
 | `NODE_ENV=test npm run demo:extreme --workspace server` | 1×200 + 2×409 `QUOTA_FULL`; SQL 5/5; penolakan `23503`/`23505`; state tetap | 2026-12-13 (T34) |

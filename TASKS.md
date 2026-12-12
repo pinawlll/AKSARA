@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 35/36 tugas (97%).
-**Tugas berikutnya:** T36 (handoff final — menunggu konfirmasi pemilik proyek sebelum mulai).
+**Progres implementasi & validasi (termasuk gate):** 36/36 tugas (100%).
+**Tugas berikutnya:** Selesai — repository siap diserahkan; commit/push final menunggu izin pemilik proyek.
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -91,7 +91,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 - [x] **T33 — Siapkan skenario demo ekstrem.** Dep: T32. Siapkan fixture 4/5, tiga mahasiswa dan runner, demonstrasikan 1 sukses/2 gagal, SQL akhir, rollback dan alasan constraint. Selesai jika dry run berhasil; bukan hanya happy path.
 - [x] **T34 - Final regression dan repository hygiene.** Dep: T31–T33. Jalankan seluruh suite dan build akhir, cek git diff/status, empat Markdown di root, lockfile, migration, seed, README dan evidence. Selesai jika deliverables lengkap dan tidak ada regresi.
 - [x] **T35 - Review kesiapan presentasi dan rilis (HUMAN REVIEW).** Dep: T34. Pemilik proyek memeriksa demo, memahami arsitektur dan mekanisme 30% serta menyetujui kesiapan. Selesai jika persetujuan nyata tercatat; perbaikan wajib ditangani sebelum gate dicentang.
-- [ ] **T36 — Handoff final.** Dep: T35. Catat status akhir seluruh tes, file, keterbatasan, cara menjalankan dan langkah demo. Selesai jika repository siap diserahkan, progress dihitung ulang dan tidak ada klaim pekerjaan yang belum dilakukan. Push/publikasi hanya jika pemilik proyek mengizinkan.
+- [x] **T36 - Handoff final.** Dep: T35. Catat status akhir seluruh tes, file, keterbatasan, cara menjalankan dan langkah demo. Selesai jika repository siap diserahkan, progress dihitung ulang dan tidak ada klaim pekerjaan yang belum dilakukan. Push/publikasi hanya jika pemilik proyek mengizinkan.
 
 ## 4. Matriks uji penerimaan minimum
 
@@ -1120,6 +1120,38 @@ Bukti: docs/evidence/T35-presentation-review.md.
 Batas: persetujuan berdasarkan bukti repository; bukan jaminan bebas bug pada
   lingkungan lain dan tidak menggantikan handoff final T36.
 Tugas berikutnya: T36 (handoff final — menunggu konfirmasi pemilik proyek).
+```
+
+### Log 29 — T36
+
+```text
+Tanggal/waktu: 2026-12-13
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T36
+Status: DONE
+File berubah: docs/HANDOFF.md (baru), docs/evidence/T36-handoff.md (baru),
+  README.md, docs/TRACEABILITY.md, TASKS.md. Tidak ada perubahan kode produksi.
+Perintah/verifikasi aktual:
+  - npm run db:ping --workspace server -> 4/4 OK.
+  - npm run verify -> lulus; lint, format check, typecheck; server 14 file/
+    82 test, client 3 file/18 test.
+  - npm run db:reset:test --workspace server -> seed bersih 8 pengguna,
+    3 dosen, 8 slot, 7 pengajuan, 4 alokasi.
+  - git status -> bersih setelah commit T35; hanya dokumen T36 sebelum commit.
+  - Hasil build, E2E 5/5, concurrency 20/20, demo ekstrem, dan audit
+    0 vulnerability dikutip dari T34 (commit yang sama; T35/T36 hanya
+    menambah dokumen) dan dinyatakan eksplisit di HANDOFF.md.
+Hasil aktual:
+  - docs/HANDOFF.md memuat status 36/36, ringkasan fitur, cara menjalankan,
+    langkah demo hard problem, matriks tes akhir beserta tanggal/bukti,
+    struktur repo, keamanan, 11 keterbatasan, dan checklist serah terima.
+  - Progres dihitung ulang: 36/36 checkbox; seluruh file evidence (40)
+    terdaftar di TRACEABILITY; path konkret resolve; tautan README resolve.
+  - Tidak ada secret nyata; akun demo yang tercantum fiktif dan sudah publik.
+Bukti: docs/evidence/T36-handoff.md.
+Batas: status 100% berarti seluruh task/gate selesai, bukan jaminan bebas bug;
+  keterbatasan tetap berlaku; push final menunggu izin pemilik proyek.
+Tugas berikutnya: tidak ada — repository siap diserahkan setelah commit final.
 ```
 
 ## 6. Catatan khusus untuk agent baru
