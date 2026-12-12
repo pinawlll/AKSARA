@@ -13,8 +13,8 @@
 - Gate `HUMAN REVIEW` tidak bisa dicentang sendiri oleh agent. Berhenti dan minta persetujuan pemilik proyek sebelum melanjutkan tugas yang bergantung pada gate tersebut.
 - Jangan mengisi bukti, persetujuan, tanggal eksekusi atau hasil tes fiktif. Jika tugas dibuka kembali karena regresi, catat alasan, ubah ke belum selesai dan perbarui progres.
 
-**Progres implementasi & validasi (termasuk gate):** 28/36 tugas (78%).
-**Tugas berikutnya:** T29.
+**Progres implementasi & validasi (termasuk gate):** 29/36 tugas (81%).
+**Tugas berikutnya:** T30 (HUMAN REVIEW — menunggu pemilik proyek).
 **Writer aktif:** OpenCode (oc/deepseek-v4.1-flash-free).
 Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber-ID T01–T36. Log tidak dihitung.
 
@@ -81,7 +81,7 @@ Ringkasan harus diperbarui setiap checkbox berubah; hitung hanya baris tugas ber
 - [x] **T26 — Uji race tambahan dan lock contention.** Dep: T24–T25. Tahan lock per dosen pada koneksi terpisah untuk memastikan contention; uji double approve, approve vs reject, submit ganda, approve vs quota update, dosen berbeda. Selesai jika hasil sesuai urutan serial yang sah, kapasitas tidak dilanggar dan konflik tidak menghasilkan 500 tak terduga.
 - [x] **T27 — Uji rollback atomik.** Dep: T23,T25–T26. Paksa kegagalan setelah insert alokasi sebelum commit pada integration test; paksa kegagalan tengah perubahan slot. Selesai jika state/metadata/kapasitas kembali utuh, tidak ada sukses palsu dan tidak ada fault injection pada endpoint production.
 - [x] **T28 — E2E dua peran.** Dep: T20,T22,T25–T27. Jalankan browser test login, pengajuan, review, approve/reject, konflik penuh, logout, route guard dan responsivitas. Selesai jika semua skenario UI yang diwajibkan lulus atau blocker diselesaikan.
-- [ ] **T29 — Audit kualitas, keamanan dan technical debt.** Dep: T21–T28. Jalankan lint, typecheck, unit/integration, build, dependency audit dan scan statis tersedia; review secret, lisensi, error handling dan query. Selesai jika tidak ada temuan kritis terbuka, hasil/keterbatasan tercatat dan regresi lulus.
+- [x] **T29 — Audit kualitas, keamanan dan technical debt.** Dep: T21–T28. Jalankan lint, typecheck, unit/integration, build, dependency audit dan scan statis tersedia; review secret, lisensi, error handling dan query. Selesai jika tidak ada temuan kritis terbuka, hasil/keterbatasan tercatat dan regresi lulus.
 - [ ] **T30 — Review bukti hard problem (HUMAN REVIEW).** Dep: T23–T29. Tunjukkan output concurrency, SQL sebelum/sesudah, rollback, constraint dan explain mengapa DB menolak alokasi keenam. Selesai jika pemilik proyek menyetujui bukti nyata; agent tidak boleh mengklaim lulus atas nama manusia.
 
 ### Fase 7 — Integrasi akhir dan persiapan presentasi
@@ -830,6 +830,54 @@ Batas: hanya Chromium dan dua viewport; alur serial/stateful sehingga suite
   harus dijalankan utuh; test:e2e tidak termasuk npm run verify dan tidak boleh
   paralel dengan npm test (DB test sama); bukan pengganti uji race/rollback API.
 Tugas berikutnya: T29 (menunggu konfirmasi pemilik proyek sebelum mulai).
+```
+
+### Log 22 — T29
+
+```text
+Tanggal/waktu: 2026-12-12
+Agent/pengembang: OpenCode (oc/deepseek-v4.1-flash-free)
+ID tugas: T29
+Status: DONE
+File berubah: docs/evidence/T29-quality-audit.md (baru), TASKS.md. Tidak ada
+  perubahan kode produksi.
+Commit yang diaudit: 1ebffd5 (HEAD == origin/main, working tree bersih).
+Perintah/verifikasi aktual:
+  - npm run db:ping --workspace server -> 4/4 OK (dev/test, app/migrator).
+  - npm run verify -> lulus; lint, format check, typecheck; server 14 file/82
+    test, client 3 file/18 test.
+  - npm run build -> lulus; server tsc + Vite client 36 modul (exit 0).
+  - npm run test:e2e -> 5/5 PASS (Chromium, exit 0); regresi E2E diulang.
+  - npm audit --omit=dev -> 0 vulnerabilities; npm audit (dev) -> 0.
+  - npm ls --all -> tidak ada UNMET DEPENDENCY/invalid/extraneous; 78 unmet
+    optional dependency adalah binary platform lain (normal).
+  - Scan secret regex pada 134 file tracked -> 7 match, semuanya placeholder
+    .env.example atau password fixture test (aksara_test), bukan secret nyata;
+    .env terverifikasi di-ignore dan tidak terlacak.
+  - Inventaris lisensi 112 paket produksi -> MIT 101, ISC 7, BSD-3 2, BSD-2 1,
+    Apache-2.0 1; tidak ada copyleft kuat/unknown; semua resolved dari
+    registry.npmjs.org.
+  - Review query: seluruh nilai user memakai parameter $n; interpolasi hanya
+    fragmen statis/indeks placeholder.
+  - Review error handling: 500 generik tanpa stack/SQL; log server tidak
+    memuat password/hash/token; helmet, CORS allowlist, body limit 100kb;
+    JWT HS256 + issuer/audience/expiry, role dibaca ulang dari DB; rate limit
+    login; RBAC pada semua route terlindungi.
+  - Scan statis: tidak ada eval/new Function/innerHTML produksi, tidak ada
+    any/ts-ignore, tidak ada TODO/FIXME, console.log hanya startup/CLI.
+Hasil aktual:
+  - Tidak ada temuan kritis terbuka; dependency audit bersih; tidak ada secret
+    nyata pada file tracked; lisensi permisif; query terparameterisasi; tidak
+    ada kebocoran detail internal pada respons error.
+  - Technical debt/risiko residual dicatat di bukti bagian 8 (sesi memory-only,
+    tanpa revocation JWT, rate limit per proses, HTTPS/HSTS tanggung jawab
+    deployment, observability minimal, npm audit belum gate CI, E2E terbatas).
+Bukti: docs/evidence/T29-quality-audit.md.
+Batas: audit tidak menggantikan human review keamanan (T30/T35); npm audit
+  bergantung advisory saat eksekusi; pemindaian secret berbasis pola; tidak ada
+  pentest/fuzzing/uji beban baru.
+Tugas berikutnya: T30 (HUMAN REVIEW — berhenti dan minta persetujuan pemilik
+  proyek; agent tidak boleh mencentang gate ini).
 ```
 
 ## 6. Catatan khusus untuk agent baru
