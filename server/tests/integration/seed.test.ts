@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,6 +12,7 @@ import { createTestClient, prepareTestDatabase } from '../helpers/testDatabase.j
  * agar keadaan 4/5 dapat dipastikan; setelah itu verifikasi memakai role runtime.
  */
 let client: Client;
+let connected = false;
 
 interface Quota {
   capacity: number;
@@ -34,20 +36,22 @@ beforeAll(async () => {
   await prepareTestDatabase();
   await seed(env.TEST_DATABASE_URL_MIGRATION, { reset: true });
   client = await createTestClient();
+  connected = true;
 }, 60_000);
 
 afterAll(async () => {
-  await client.end();
+  if (connected) await client.end();
 });
 
 describe('seed demo', () => {
-  it('membuat 8 akun fiktif dengan password bcrypt, bukan teks biasa', async () => {
+  it('membuat 9 akun fiktif dengan password bcrypt, bukan teks biasa', async () => {
     const users = await client.query<{ identifier: string; role: string; password_hash: string }>(
       `select identifier, role, password_hash from users order by identifier`,
     );
 
-    expect(users.rows).toHaveLength(8);
+    expect(users.rows).toHaveLength(9);
     expect(users.rows.filter((row) => row.role === 'KAPRODI')).toHaveLength(1);
+    expect(users.rows.filter((row) => row.role === 'LECTURER')).toHaveLength(1);
     expect(users.rows.filter((row) => row.role === 'STUDENT')).toHaveLength(7);
 
     const kaprodi = users.rows.find((row) => row.identifier === demoData.kaprodi.identifier);
@@ -56,6 +60,11 @@ describe('seed demo', () => {
     expect(await bcrypt.compare(demoData.passwords.kaprodi, kaprodi?.password_hash ?? '')).toBe(
       true,
     );
+
+    const dosen = users.rows.find((row) => row.identifier === demoData.dospem.identifier);
+    expect(dosen).toBeDefined();
+    expect(dosen?.password_hash).not.toBe(demoData.passwords.dosen);
+    expect(await bcrypt.compare(demoData.passwords.dosen, dosen?.password_hash ?? '')).toBe(true);
 
     const student = users.rows.find(
       (row) => row.identifier === demoData.allocatedStudents[0].identifier,
@@ -71,6 +80,16 @@ describe('seed demo', () => {
     expect(await quotaOf(demoData.lecturers.a.id)).toEqual({ capacity: 5, allocated: 4 });
     expect(await quotaOf(demoData.lecturers.b.id)).toEqual({ capacity: 3, allocated: 0 });
     expect(await quotaOf(demoData.lecturers.c.id)).toEqual({ capacity: 0, allocated: 0 });
+  });
+
+  it('membuat profil untuk setiap dosen demo', async () => {
+    const profiles = await client.query<{ count: number }>(
+      `select count(*)::int as count
+         from lecturer_profiles
+        where lecturer_id = any($1::uuid[])`,
+      [[demoData.lecturers.a.id, demoData.lecturers.b.id, demoData.lecturers.c.id]],
+    );
+    expect(profiles.rows[0]?.count).toBe(3);
   });
 
   it('menyediakan tiga calon mahasiswa PENDING pada Dosen A tanpa alokasi', async () => {
@@ -98,7 +117,52 @@ describe('seed demo', () => {
     expect(await quotaOf(demoData.lecturers.a.id)).toEqual({ capacity: 5, allocated: 4 });
 
     const users = await client.query<{ count: number }>(`select count(*)::int as count from users`);
-    expect(users.rows[0]?.count).toBe(8);
+    expect(users.rows[0]?.count).toBe(9);
+
+    const profiles = await client.query<{ count: number }>(
+      `select count(*)::int as count from lecturer_profiles`,
+    );
+    expect(profiles.rows[0]?.count).toBe(3);
+  });
+
+  it('mempertahankan akun dan profil dosen saat seed idempotent dijalankan ulang', async () => {
+    const userId = randomUUID();
+    const identifier = `seed-lecturer-${randomUUID()}`;
+    const lecturerId = demoData.lecturers.c.id;
+
+    await client.query(
+      `insert into users (id, identifier, name, password_hash, role)
+       values ($1, $2, 'Dosen Seed', '$2b$12$contoh-hash', 'LECTURER')`,
+      [userId, identifier],
+    );
+    await client.query(`insert into lecturer_accounts (user_id, lecturer_id) values ($1, $2)`, [
+      userId,
+      lecturerId,
+    ]);
+    await client.query(
+      `update lecturer_profiles set expertise = ARRAY['basis data'] where lecturer_id = $1`,
+      [lecturerId],
+    );
+
+    try {
+      await seed(env.TEST_DATABASE_URL_MIGRATION);
+      const account = await client.query<{ role: string; lecturer_id: string }>(
+        `select u.role, la.lecturer_id
+           from users u join lecturer_accounts la on la.user_id = u.id
+          where u.id = $1`,
+        [userId],
+      );
+      expect(account.rows[0]).toEqual({ role: 'LECTURER', lecturer_id: lecturerId });
+
+      const profile = await client.query<{ expertise: string[] }>(
+        `select expertise from lecturer_profiles where lecturer_id = $1`,
+        [lecturerId],
+      );
+      expect(profile.rows[0]?.expertise).toEqual(['basis data']);
+    } finally {
+      await client.query(`delete from lecturer_accounts where user_id = $1`, [userId]);
+      await client.query(`delete from users where id = $1`, [userId]);
+    }
   });
 
   it('menolak reset pada database yang bukan database test', async () => {

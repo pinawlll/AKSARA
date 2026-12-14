@@ -17,13 +17,16 @@ const app = createApp();
 interface LoginBody {
   accessToken: string;
   expiresIn: number;
-  user: { id: string; identifier: string; name: string; role: 'STUDENT' | 'KAPRODI' };
+  user: { id: string; identifier: string; name: string; role: 'STUDENT' | 'KAPRODI' | 'LECTURER' };
 }
 
 async function login(
   identifier: string,
   password: string,
-): Promise<{ status: number; body: { data?: LoginBody; error?: { code: string } } }> {
+): Promise<{
+  status: number;
+  body: { data?: LoginBody; error?: { code: string; message?: string } };
+}> {
   const response = await request(app).post('/api/v1/auth/login').send({ identifier, password });
   return { status: response.status, body: response.body };
 }
@@ -62,11 +65,24 @@ describe('POST /api/v1/auth/login', () => {
     expect(response.body.data?.user.id).toBe(student.id);
   });
 
+  it('menerima kredensial Dosen Pembimbing yang valid', async () => {
+    const response = await login(demoData.dospem.identifier, demoData.passwords.dosen);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data?.user).toEqual({
+      id: demoData.dospem.id,
+      identifier: demoData.dospem.identifier,
+      name: demoData.dospem.name,
+      role: 'LECTURER',
+    });
+  });
+
   it('menolak password salah dengan 401 generik', async () => {
     const response = await login(demoData.kaprodi.identifier, 'PasswordSalah#1');
 
     expect(response.status).toBe(401);
     expect(response.body.error?.code).toBe('INVALID_CREDENTIALS');
+    expect(response.body.error?.message).toBe('ID pengguna atau kata sandi salah.');
   });
 
   it('menolak identifier yang tidak terdaftar dengan pesan yang sama', async () => {

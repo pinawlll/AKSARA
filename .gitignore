@@ -39,3 +39,7 @@ Thumbs.db
 # Log
 *.log
 npm-debug.log*
+
+# Storage dokumen privat (jangan di-commit)
+document/
+!document/.gitkeep

@@ -13,6 +13,7 @@
 6. Jangan mengubah stack, scope, schema, aturan kuota, kontrak API atau test acceptance tanpa persetujuan pemilik proyek. Usulkan perubahan beserta alasan, risiko dan file terdampak. Perbarui dokumen terkait bersama bila disetujui.
 7. Jangan memasang layanan cloud berbayar, mengirim source/secret ke pihak lain, melakukan deploy, push, force push, menghapus data non-uji, atau menjalankan perintah destruktif tanpa izin eksplisit.
 8. Jika akses terminal, filesystem, database atau tool tes tidak tersedia, nyatakan keterbatasan. Berikan diff atau instruksi yang diperlukan, tetapi jangan mengaku telah mengedit atau menguji repository dan jangan mencentang tugas terkait.
+9. Untuk ekspansi T37+, dokumen Bagian proposal bukan izin implementasi. T37 adalah gate review; setelah T37 disetujui, **T38 tetap memerlukan konfirmasi eksplisit**. Setelah setiap task diselesaikan, diuji, dicentang, dan dilog, **berhenti dan minta konfirmasi eksplisit sebelum task berikutnya**. Jangan menafsirkan persetujuan satu task sebagai persetujuan seluruh backlog.
 
 ## 2. Prosedur pengerjaan wajib
 
@@ -88,3 +89,18 @@ Uji normal dan negatif. Khusus hard problem, assertion harus memeriksa 1 sukses 
 Wajib human review pada baseline dokumen, mekanisme slot/constraint, transaksi approve/kuota, auth/otorisasi, hasil tes concurrency/rollback serta rilis demo. Agent boleh membuat draft, implementasi dan bukti tes, tetapi tidak boleh menandai gate manusia selesai tanpa persetujuan eksplisit.
 
 Risiko yang dipantau: race condition, over-allocation, lost update, transaksi parsial, SQL injection, broken access control, secret leak, dependency rentan, technical debt dan hallucinated code. Gunakan review diff, refactoring terukur, tes regresi dan scan keamanan sebagai mitigasi. Jangan commit kode yang belum dipahami pemilik proyek.
+
+## 8. Aturan tambahan untuk ekspansi fitur (T37+)
+
+- Role aplikasi yang direncanakan adalah STUDENT, KAPRODI, dan LECTURER. Setiap route baru wajib autentikasi, RBAC, ownership/resource authorization di backend; menyembunyikan tombol di UI bukan kontrol akses. Dosen hanya dapat mengakses mahasiswa dengan allocation aktif.
+- Pertahankan batas kuota absolut yang disetujui pada T37. Assignment/period baru tidak boleh membuat slot ekstra, mengurangi hitungan, melewati batas, atau mengubah kuota lewat UI. Pengalihan/penutupan memakai transaksi PostgreSQL, lock order deterministik, constraint DB, dan tes concurrency serta rollback.
+- Migration baru harus additive dan mempertahankan query/API MVP sampai backfill terverifikasi; jangan drop data/constraint, mengubah status lama, atau mereset DB development. Verifikasi backup, backfill, constraint, dan upgrade dari schema dua migration sebelum mencentang tugas.
+- Upload hanya PDF yang tervalidasi berdasarkan bytes/signature, batas ukuran, storage key acak, lokasi privat di luar web root, authorization ulang saat download, dan audit metadata. Jangan percaya MIME/filename client, jangan simpan file publik, jangan log dokumen/token/secret. Uji file palsu, path traversal, file terlalu besar, ownership, dan cleanup setelah kegagalan.
+- Pembuatan file dan transaksi PostgreSQL bukan satu transaksi ACID lintas sistem. Gunakan staging/compensation/reconciliation yang aman dan jelaskan setiap kegagalan parsial; jangan menyatakan atomicity lintas storage tanpa bukti.
+- Password change memerlukan verifikasi kredensial saat ini dan hash kuat; respons tidak membocorkan akun. Kebijakan invalidasi token/session lama harus dirancang dan diuji. Akun dinonaktifkan tidak boleh login, tetapi FK dan audit/history tetap tersedia.
+- Notification recipient ditentukan dari state/relasi server, bukan ID bebas dari client. Simpan status baca per recipient; event yang mencerminkan perubahan domain ditulis di transaksi yang sama atau pola outbox durable.
+- Audit log append-only untuk role runtime, dengan aktor/waktu/resource/action dan perubahan yang disanitasi. Catat aksi sensitif dalam transaksi domain yang sama; jangan catat password/hash/token/file bytes. Perubahan retention/export audit memerlukan review.
+- Semua search/filter dieksekusi server-side dengan parameterized SQL, validasi, pagination dan scoping role; export harus memakai scope yang sama, menerapkan limit, mencegah spreadsheet formula injection dan mencatat ekspor.
+- Tambah dependency PDF/XLSX/storage hanya setelah API, lisensi, maintenance, ukuran bundle, kerentanan, dan kompatibilitas runtime diperiksa; dokumentasikan keputusan. Jangan mengarang hasil scan.
+- Revisi, readiness, reassignment, periode, dan penutupan alokasi memakai transisi state eksplisit; tidak boleh menimpa history atau menyamarkan APPROVED/REJECTED. Semua actor, timestamp, alasan, dan version yang relevan dapat ditelusuri.
+- Task expansion tetap satu per satu dan human-in-the-loop. Hentikan pekerjaan pada gate dan setelah tiap task untuk meminta konfirmasi; unanswered/timeout/cancelled berarti tidak ada persetujuan.

@@ -174,6 +174,9 @@ async function removeFixture(fixture: Fixture): Promise<void> {
       await client.query('delete from lecturers where id = $1', [lecturerId]);
     }
     if (fixture.userIds.length > 0) {
+      // Hapus audit_events dulu karena FK ke users
+      await client.query('delete from audit_events where actor_id = any($1::uuid[])', [fixture.userIds]);
+      await client.query('delete from notifications where user_id = any($1::uuid[])', [fixture.userIds]);
       await client.query('delete from users where id = any($1::uuid[])', [fixture.userIds]);
     }
     await client.query('commit');
@@ -235,6 +238,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  await client.query('delete from audit_events where actor_id = $1', [approverId]);
+  await client.query('delete from notifications where user_id = $1', [approverId]);
   await client.query('delete from users where id = $1', [approverId]);
   await client.end();
   await closePool();

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
+import { Panel } from '../components/ui';
+import { applicationStatusLabel } from '../features/applications/statusLabel';
 import { useAuth } from '../features/auth/AuthContext';
 import {
   ApiClientError,
@@ -76,7 +78,7 @@ export function StudentDashboard() {
         proposalSummary: cleanSummary,
         lecturerId,
       });
-      setNotice('Pengajuan berhasil dikirim dengan status PENDING.');
+      setNotice('Pengajuan berhasil dikirim dengan status Menunggu.');
       setTitle('');
       setProposalSummary('');
       await loadData();
@@ -105,8 +107,8 @@ export function StudentDashboard() {
         </p>
       ) : null}
       {loading ? <p role="status">Memuat data…</p> : null}
-      <div className="dashboard__grid">
-        <article className="panel" aria-labelledby="application-form-title">
+      <div className="dashboard__grid" style={{ gridTemplateColumns: '1fr', gap: '1.5rem' }}>
+        <Panel aria-labelledby="application-form-title">
           <h2 className="panel__title" id="application-form-title">
             Ajukan Tugas Akhir
           </h2>
@@ -166,15 +168,15 @@ export function StudentDashboard() {
               </p>
             ) : null}
             <button
-              className="button button--primary"
+              className="button button--primary button--block"
               type="submit"
               disabled={submitting || loading || lecturers.length === 0}
             >
               {submitting ? 'Mengirim…' : 'Kirim Pengajuan'}
             </button>
           </form>
-        </article>
-        <article className="panel" aria-labelledby="student-quota-title">
+        </Panel>
+        <Panel aria-labelledby="student-quota-title">
           <h2 className="panel__title" id="student-quota-title">
             Daftar dosen dan kuota
           </h2>
@@ -191,11 +193,15 @@ export function StudentDashboard() {
                 <span className={`status ${item.remaining === 0 ? 'status--rejected' : ''}`}>
                   {item.remaining === 0 ? 'Penuh' : 'Tersedia'}
                 </span>
+                {item.expertise?.length > 0 && (
+                  <span className="expertise-chip">Keahlian: {item.expertise.join(', ')}</span>
+                )}
+                {item.bio && <span className="bio-text">{item.bio}</span>}
               </li>
             ))}
           </ul>
-        </article>
-        <article className="panel" aria-labelledby="student-status-title">
+        </Panel>
+        <Panel aria-labelledby="student-status-title">
           <h2 className="panel__title" id="student-status-title">
             Riwayat pengajuan
           </h2>
@@ -207,12 +213,14 @@ export function StudentDashboard() {
               <li key={item.id}>
                 <strong>{item.title}</strong>
                 <span>{item.lecturerName}</span>
-                <span className={`status status--${item.status.toLowerCase()}`}>{item.status}</span>
+                <span className={`status status--${item.status.toLowerCase()}`}>
+                  {applicationStatusLabel(item.status)}
+                </span>
                 {item.rejectionReason ? <p>Alasan penolakan: {item.rejectionReason}</p> : null}
               </li>
             ))}
           </ul>
-        </article>
+        </Panel>
       </div>
     </section>
   );

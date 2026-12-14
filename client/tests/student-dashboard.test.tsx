@@ -135,8 +135,8 @@ function renderApp() {
 
 async function loginAsStudent(): Promise<void> {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText('Identifier'), STUDENT.identifier);
-  await user.type(screen.getByLabelText('Password'), 'Mahasiswa#2026');
+  await user.type(screen.getByLabelText('ID Pengguna'), STUDENT.identifier);
+  await user.type(screen.getByLabelText('Kata sandi'), 'Mahasiswa#2026');
   await user.click(screen.getByRole('button', { name: 'Masuk' }));
 }
 
@@ -172,15 +172,23 @@ describe('dashboard mahasiswa', () => {
     expect(await screen.findByText('Dosen A')).toBeTruthy();
     expect(screen.getAllByText('Dosen B')).toHaveLength(2);
     expect(screen.getByText('Proposal Awal Mahasiswa')).toBeTruthy();
-    expect(screen.getByText('PENDING')).toBeTruthy();
+    expect(screen.getByText('Menunggu')).toBeTruthy();
   });
 
-  it('shows APPROVED when the server history reports a committed allocation', async () => {
+  it('shows Disetujui when the server history reports a committed allocation', async () => {
     applications = [{ ...applications[0]!, status: 'APPROVED' }];
     renderApp();
     await loginAsStudent();
     expect(await screen.findByText('Proposal Awal Mahasiswa')).toBeTruthy();
-    expect(await screen.findByText('APPROVED')).toBeTruthy();
+    expect(await screen.findByText('Disetujui')).toBeTruthy();
+  });
+
+  it('shows Ditolak when the server history reports a rejected application', async () => {
+    applications = [{ ...applications[0]!, status: 'REJECTED', rejectionReason: 'Tidak sesuai.' }];
+    renderApp();
+    await loginAsStudent();
+    expect(await screen.findByText('Proposal Awal Mahasiswa')).toBeTruthy();
+    expect(await screen.findByText('Ditolak')).toBeTruthy();
   });
 
   it('warns about a full lecturer and submits a valid application to the API', async () => {
@@ -197,7 +205,7 @@ describe('dashboard mahasiswa', () => {
     await user.click(screen.getByRole('button', { name: 'Kirim Pengajuan' }));
 
     expect((await screen.findByText(/pengajuan berhasil dikirim/i)).textContent).toMatch(
-      /status PENDING/i,
+      /status menunggu/i,
     );
     expect(postedPayloads).toHaveLength(1);
     expect(postedPayloads[0]).toMatchObject({

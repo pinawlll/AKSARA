@@ -6,12 +6,16 @@ import type { UserRole } from '../../types/auth';
  * agar tidak ada peran yang diarahkan ke dashboard peran lain.
  */
 export function dashboardPathForRole(role: UserRole): string {
-  return role === 'KAPRODI' ? '/kaprodi' : '/mahasiswa';
+  if (role === 'KAPRODI') return '/kaprodi';
+  if (role === 'LECTURER') return '/dosen';
+  return '/mahasiswa';
 }
 
 /** Label peran untuk ditampilkan di antarmuka (bahasa Indonesia). */
 export function roleLabel(role: UserRole): string {
-  return role === 'KAPRODI' ? 'Ketua Program Studi' : 'Mahasiswa';
+  if (role === 'KAPRODI') return 'Ketua Program Studi';
+  if (role === 'LECTURER') return 'Dosen Pembimbing';
+  return 'Mahasiswa';
 }
 
 /** Validasi runtime sederhana untuk nilai role dari luar TypeScript. */

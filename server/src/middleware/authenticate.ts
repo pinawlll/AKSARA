@@ -25,11 +25,19 @@ export const authenticate: RequestHandler = async (request, _response, next) => 
       throw new ApiError(401, 'UNAUTHORIZED', 'Token autentikasi diperlukan.');
     }
 
-    const userId = verifyAccessToken(token);
-    const user = await findById(userId);
+    const payload = await verifyAccessToken(token);
+    const user = await findById(payload.userId);
 
-    if (!user) {
-      throw new ApiError(401, 'UNAUTHORIZED', 'Token autentikasi tidak valid.');
+    if (!user || !user.isActive) {
+      throw new ApiError(
+        401,
+        'UNAUTHORIZED',
+        'Token autentikasi tidak valid atau akun dinonaktifkan.',
+      );
+    }
+
+    if (payload.tokenVersion !== user.tokenVersion) {
+      throw new ApiError(401, 'UNAUTHORIZED', 'Token sudah kedaluwarsa karena kata sandi diubah.');
     }
 
     request.user = toPublicUser(user);

@@ -8,7 +8,7 @@ pembimbing, serta membantu Kaprodi memvalidasi pengajuan dan mengatur kuota bimb
 Integritas alokasi dijaga oleh transaksi database dan constraint PostgreSQL, bukan oleh
 validasi UI.
 
-> **Status:** **36/36 tugas selesai**; gate T30 dan T35 disetujui pemilik proyek. Handoff akhir ada di [`docs/HANDOFF.md`](docs/HANDOFF.md). Traceability FR/NFR/BR tersedia di `docs/TRACEABILITY.md`. Audit T29 tidak menemukan temuan kritis (`npm audit` 0 vulnerability), bukti hard problem T30 mencakup concurrency 1 sukses + 2 `QUOTA_FULL`, SQL sebelum/sesudah, penolakan alokasi ke-6 oleh FK/unique constraint, serta rollback paksa tanpa jejak parsial, dan demo ekstrem T33 menjalankan 3 approve paralel pada seed 4/5 dengan hasil 1 sukses + 2 `QUOTA_FULL` serta state akhir tidak berubah. Regresi akhir T34: verify (server 82/82, client 18/18), build, E2E Chromium 5/5, concurrency 20/20, demo, dan audit 0 vulnerability lulus; higiene repo bersih. Bukti lengkap: `docs/evidence/`.
+> **Status:** **39/57 tugas selesai**; gate T30 dan T35 disetujui pemilik proyek. Handoff akhir ada di [`docs/HANDOFF.md`](docs/HANDOFF.md). Traceability FR/NFR/BR tersedia di `docs/TRACEABILITY.md`. Audit T29 tidak menemukan temuan kritis (`npm audit` 0 vulnerability), bukti hard problem T30 mencakup concurrency 1 sukses + 2 `QUOTA_FULL`, SQL sebelum/sesudah, penolakan alokasi ke-6 oleh FK/unique constraint, serta rollback paksa tanpa jejak parsial, dan demo ekstrem T33 menjalankan 3 approve paralel pada seed 4/5 dengan hasil 1 sukses + 2 `QUOTA_FULL` serta state akhir tidak berubah. Regresi akhir T34: verify (server 82/82, client 18/18), build, E2E Chromium 5/5, concurrency 20/20, demo, dan audit 0 vulnerability lulus; higiene repo bersih. Bukti lengkap: `docs/evidence/`. Implementasi ekspansi dimulai T38 (schema role/profil) dan T39 (profil & kata sandi) — lihat log `TASKS.md`.
 
 ## Dokumen konteks (wajib dibaca sebelum berkontribusi)
 
@@ -172,7 +172,8 @@ Health check API: `GET /api/v1/health` → `200 {"data":{"status":"ok"}}`. Route
 memakai format `{"error":{"code":"NOT_FOUND","message":"..."}}`. Kode error bisnis yang
 dipakai saat ini: `VALIDATION_ERROR`, `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `FORBIDDEN`,
 `NOT_FOUND`, `ACTIVE_APPLICATION_EXISTS`, `QUOTA_FULL`, `QUOTA_BELOW_ALLOCATED`,
-`APPLICATION_NOT_PENDING`, `LECTURER_CODE_EXISTS`, `RATE_LIMITED`, dan `INTERNAL_ERROR`
+`APPLICATION_NOT_PENDING`, `LECTURER_CODE_EXISTS`, `PERIOD_NOT_ACTIVE`, `PERIOD_CODE_EXISTS`,
+`PERIOD_OVERLAP`, `PERIOD_IMMUTABLE`, `PERIOD_ALREADY_ACTIVE`, `RATE_LIMITED`, dan `INTERNAL_ERROR`
 (respons `500` generik tanpa detail SQL/internal).
 
 Autentikasi (API, T09):
@@ -193,6 +194,27 @@ ini; access token hanya berada di state React, logout menghapus sesi dari memori
 mencabut token di server. Refresh halaman meminta login ulang. Test UI unit memakai fetch
 mock; browser E2E Playwright tersedia (lihat [E2E (Playwright)](#e2e-playwright)).
 
+Profil & kata sandi (T39, role STUDENT maupun KAPRODI):
+
+```text
+PATCH  /api/v1/auth/me
+  body: {"name":"Nama Baru"}
+  -> 200 {"data":{"id":"...","identifier":"...","name":"Nama Baru","role":"..."}}
+
+POST   /api/v1/auth/password
+  body: {"currentPassword":"...","newPassword":"..."}
+  -> 200 {"data":{"message":"Kata sandi berhasil diubah."}}
+```
+
+Endpoint ini memerlukan bearer token. Nama minimal 2 dan maksimal 200 karakter; identifier
+dan role tidak dapat diubah. Ganti kata sandi memverifikasi kata sandi saat ini; kata
+sandii baru wajib berbeda dan 8–72 karakter. Setelah berhasil, seluruh token lama tidak
+lagi valid karena token diterbitkan dengan versi token (`token_version`) yang di-inkrement
+dalam satu UPDATE yang sama dengan penyimpanan hash baru; request dengan versi lama
+menghasilkan `401 UNAUTHORIZED`. Percobaan ganti kata sandi yang gagal dibatasi 5 kali per
+15 menit per IP (429). Respons tidak pernah menyertakan hash kata sandi; akun dinonaktifkan
+tidak dapat login dan token-nya ditolak.
+
 API baca dosen dan kuota (T12):
 
 ```bash
@@ -203,6 +225,33 @@ Endpoint ini memerlukan bearer token dan tersedia untuk role STUDENT maupun KAPR
 Setiap elemen `data` memuat `id`, `lecturerCode`, `name`, `capacity`, `allocated`, dan
 `remaining`. Kapasitas dihitung dari jumlah `lecturer_slots`, alokasi dari jumlah
 `allocations`, dan dosen tanpa slot tetap dikembalikan dengan kuota 0/0/0.
+
+Pengelolaan periode akademik (T40; endpoint manajemen hanya untuk role KAPRODI):
+
+```text
+GET    /api/v1/periods
+  -> 200 {"data":[{"id":"...","code":"...","label":"...","status":"..."},...]}
+
+POST   /api/v1/periods
+  body: {"code":"2026-GANJIL","label":"Semester Ganjil 2026/2027","startsOn":"2026-08-01","endsOn":"2027-01-31"}
+  -> 201 {"data":{...}}
+
+PATCH  /api/v1/periods/:id
+  body: {"label":"...","startsOn":"...","endsOn":"..."}
+  -> 200 {"data":{...}}
+
+POST   /api/v1/periods/:id/activate
+  -> 200 {"data":{...}}  (menutup periode aktif lain secara atomik)
+
+POST   /api/v1/periods/:id/close
+  -> 200 {"data":{...}}
+```
+
+Pengajuan baru wajib memiliki periode aktif; bila tidak ada, request ditolak dengan
+`409 PERIOD_NOT_ACTIVE`. Data lama dibackfill ke periode `LEGACY` yang immutable (`409
+PERIOD_IMMUTABLE`). Menutup periode tidak mengubah kuota dosen atau melepas alokasi yang
+sudah ada; pengajuan terbuka tetap dapat direview. Rentang tanggal periode tidak boleh
+tumpang tindih (`409 PERIOD_OVERLAP`), kode periode unik (`409 PERIOD_CODE_EXISTS`).
 
 Pengelolaan dosen hanya tersedia untuk role KAPRODI (semua endpoint perlu bearer token):
 

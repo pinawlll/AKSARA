@@ -21,7 +21,15 @@ import {
 import type { ApplicationListFilters } from '../repositories/applicationRepository.js';
 import { withTransaction } from '../db/transaction.js';
 import { lockLecturer } from '../repositories/lecturerAdminRepository.js';
+import { findLecturerIdByUserId } from '../repositories/lecturerBimbinganRepository.js';
+import { hasPendingRevision } from '../repositories/applicationRevisionRepository.js';
 import { assertCanAccessApplication } from './ownership.js';
+import {
+  notifyKaprodiApplicationSubmitted,
+  notifyStudentApplicationApproved,
+  notifyStudentApplicationRejected,
+} from './notificationService.js';
+import { logAuditEvent } from './auditService.js';
 
 export interface SubmitApplicationInput {
   readonly studentId: string;
@@ -45,7 +53,25 @@ export async function submitApplication(
   input: SubmitApplicationInput,
 ): Promise<SubmittedApplication> {
   try {
-    return await insertOpenApplication(input);
+    return await withTransaction(async (client) => {
+      const application = await insertOpenApplication(input, client);
+      if (!application) {
+        throw new ApiError(
+          409,
+          'PERIOD_NOT_ACTIVE',
+          'Tidak ada periode akademik aktif. Pengajuan baru hanya dapat dibuat pada periode aktif.',
+        );
+      }
+      await logAuditEvent(client, {
+        actorId: input.studentId,
+        action: 'APPLICATION_SUBMITTED',
+        resourceType: 'APPLICATION',
+        resourceId: application.id,
+        details: { correlationId: application.id },
+      });
+      await notifyKaprodiApplicationSubmitted(client, application.id, input.title);
+      return application;
+    });
   } catch (error) {
     if (isConstraintViolation(error, '23505', 'applications_one_open_per_student')) {
       throw new ApiError(409, 'ACTIVE_APPLICATION_EXISTS', 'Anda masih memiliki pengajuan aktif.');
@@ -59,6 +85,7 @@ export async function submitApplication(
 
 export interface ApplicationListInput {
   readonly status?: ApplicationStatus | undefined;
+  readonly search?: string | undefined;
   readonly page: number;
   readonly limit: number;
 }
@@ -75,6 +102,17 @@ export function getApplicationsForKaprodi(
   input: ApplicationListInput,
 ): Promise<ApplicationListPage> {
   return listApplicationRecords(input);
+}
+
+export async function getApplicationsForLecturer(
+  lecturerUserId: string,
+  input: ApplicationListInput,
+): Promise<ApplicationListPage> {
+  const lecturerId = await findLecturerIdByUserId(lecturerUserId);
+  if (!lecturerId) {
+    throw new ApiError(404, 'NOT_FOUND', 'Akun dosen tidak terhubung dengan data dosen.');
+  }
+  return listApplicationRecords({ ...input, lecturerId });
 }
 
 export async function getApplicationDetail(
@@ -107,6 +145,13 @@ export async function approveApplication(
           'Hanya pengajuan PENDING yang dapat disetujui.',
         );
       }
+      if (await hasPendingRevision(client, applicationId)) {
+        throw new ApiError(
+          409,
+          'REVISION_PENDING',
+          'Pengajuan memiliki permintaan revisi yang belum terselesaikan.',
+        );
+      }
 
       // Stable lock order: application first, then lecturer; reject and quota paths never reverse it.
       if (!(await lockLecturer(client, application.lecturerId))) {
@@ -117,7 +162,7 @@ export async function approveApplication(
       if (freeSlot === null) {
         throw new ApiError(409, 'QUOTA_FULL', 'Kuota dosen sudah penuh.');
       }
-      return insertAllocation(
+      const approved = await insertAllocation(
         client,
         applicationId,
         application.studentId,
@@ -125,6 +170,16 @@ export async function approveApplication(
         freeSlot,
         approverId,
       );
+      await logAuditEvent(client, {
+        actorId: approverId,
+        action: 'APPLICATION_APPROVED',
+        resourceType: 'APPLICATION',
+        resourceId: applicationId,
+        details: { slotNo: freeSlot },
+      });
+      // Notifikasi ke mahasiswa ditulis atomik bersama keputusan approve.
+      await notifyStudentApplicationApproved(client, applicationId, application.studentId);
+      return approved;
     });
   } catch (error) {
     if (isConstraintViolation(error, '23505', 'allocations_slot_unique')) {
@@ -162,18 +217,45 @@ export function rejectApplication(
   reason: string,
 ): Promise<RejectedApplication> {
   return withTransaction(async (client) => {
-    const application = await lockApplicationForRejection(client, applicationId);
-    if (!application) {
+    const locked = await lockApplicationForRejection(client, applicationId);
+    if (!locked) {
       throw new ApiError(404, 'NOT_FOUND', 'Pengajuan tidak ditemukan.');
     }
-    if (application.decision !== 'OPEN' || application.hasAllocation) {
+    if (locked.decision !== 'OPEN' || locked.hasAllocation) {
       throw new ApiError(
         409,
         'APPLICATION_NOT_PENDING',
         'Hanya pengajuan PENDING yang dapat ditolak.',
       );
     }
+    // Fetch full application data for notification (studentId is needed).
+    const application = await findApplicationById(applicationId);
+    if (!application) {
+      throw new ApiError(404, 'NOT_FOUND', 'Pengajuan tidak ditemukan.');
+    }
+    if (await hasPendingRevision(client, applicationId)) {
+      throw new ApiError(
+        409,
+        'REVISION_PENDING',
+        'Pengajuan memiliki permintaan revisi yang belum terselesaikan.',
+      );
+    }
 
-    return markApplicationRejected(client, applicationId, reviewerId, reason);
+    const rejected = await markApplicationRejected(client, applicationId, reviewerId, reason);
+    await logAuditEvent(client, {
+      actorId: reviewerId,
+      action: 'APPLICATION_REJECTED',
+      resourceType: 'APPLICATION',
+      resourceId: application.id,
+      details: { reason },
+    });
+    // Notifikasi ke mahasiswa ditulis atomik bersama keputusan reject.
+    await notifyStudentApplicationRejected(
+      client,
+      applicationId,
+      application.studentId,
+      reason,
+    );
+    return rejected;
   });
 }

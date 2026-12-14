@@ -151,8 +151,8 @@ function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
 
 async function loginKaprodi(): Promise<void> {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText('Identifier'), 'kaprodi');
-  await user.type(screen.getByLabelText('Password'), 'Kaprodi#2026');
+  await user.type(screen.getByLabelText('ID Pengguna'), 'kaprodi');
+  await user.type(screen.getByLabelText('Kata sandi'), 'Kaprodi#2026');
   await user.click(screen.getByRole('button', { name: 'Masuk' }));
   await screen.findByRole('heading', { name: 'Dashboard Kaprodi' });
 }
@@ -198,7 +198,7 @@ describe('dashboard Kaprodi dan pengelolaan dosen', () => {
     );
     await loginKaprodi();
     expect(await screen.findByText('Proposal Mahasiswa')).toBeTruthy();
-    expect(screen.getByText(/4\/5/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Pengajuan menunggu/ })).toBeTruthy();
 
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Kode Dosen'), 'DSN-B');
@@ -260,8 +260,8 @@ describe('dashboard Kaprodi dan pengelolaan dosen', () => {
     expect(await screen.findByText('Mahasiswa A')).toBeTruthy();
     expect(screen.getByText(/Slot 5/)).toBeTruthy();
     expect(
-      screen.getByRole('heading', { name: 'Ringkasan' }).closest('article')?.textContent,
-    ).toContain('Pengajuan menunggu: 0');
+      screen.getByRole('heading', { name: /Pengajuan menunggu/ }).closest('article')?.textContent,
+    ).toContain('Tidak ada');
   });
 
   it('requires a reason and confirmation before rejecting a pending application', async () => {

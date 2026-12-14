@@ -5,4 +5,6 @@ export interface LecturerQuota {
   readonly capacity: number;
   readonly allocated: number;
   readonly remaining: number;
+  readonly expertise: readonly string[];
+  readonly bio: string | null;
 }

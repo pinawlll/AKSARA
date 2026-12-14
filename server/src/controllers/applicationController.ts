@@ -5,6 +5,7 @@ import { ApiError } from '../errors/ApiError.js';
 import {
   getApplicationDetail,
   getApplicationsForKaprodi,
+  getApplicationsForLecturer,
   getMyApplications,
   approveApplication,
   rejectApplication,
@@ -14,7 +15,8 @@ import {
 const applicationIdSchema = z.string().uuid();
 const applicationListQuerySchema = z
   .object({
-    status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
+    status: z.enum(['PENDING', 'REVISION', 'APPROVED', 'REJECTED']).optional(),
+    search: z.string().trim().optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   })
@@ -27,22 +29,17 @@ const submitApplicationSchema = z
     lecturerId: z.string().uuid(),
   })
   .strict();
+
 const rejectApplicationSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 
 export async function postApplication(request: Request, response: Response): Promise<void> {
   if (!request.user) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Token autentikasi diperlukan.');
   }
-
   const parsed = submitApplicationSchema.safeParse(request.body);
   if (!parsed.success) {
-    throw new ApiError(
-      400,
-      'VALIDATION_ERROR',
-      'Judul, ringkasan proposal, atau dosen yang dipilih tidak valid.',
-    );
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Judul, ringkasan proposal, atau dosen yang dipilih tidak valid.');
   }
-
   const application = await submitApplication({
     studentId: request.user.id,
     ...parsed.data,
@@ -71,6 +68,17 @@ export async function getKaprodiApplications(request: Request, response: Respons
   response.status(200).json({ data: page.data, meta: page.meta });
 }
 
+export async function getLecturerAssignedApplications(
+  request: Request,
+  response: Response,
+): Promise<void> {
+  if (!request.user) {
+    throw new ApiError(401, 'UNAUTHORIZED', 'Token autentikasi diperlukan.');
+  }
+  const page = await getApplicationsForLecturer(request.user.id, parseApplicationListQuery(request));
+  response.status(200).json({ data: page.data, meta: page.meta });
+}
+
 export async function getApplication(request: Request, response: Response): Promise<void> {
   if (!request.user) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Token autentikasi diperlukan.');
@@ -79,7 +87,6 @@ export async function getApplication(request: Request, response: Response): Prom
   if (!id.success) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'ID pengajuan tidak valid.');
   }
-
   const application = await getApplicationDetail(id.data, request.user);
   response.status(200).json({ data: application });
 }
@@ -105,7 +112,6 @@ export async function postRejectApplication(request: Request, response: Response
   if (!id.success || !parsed.success) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'ID pengajuan atau alasan penolakan tidak valid.');
   }
-
   const result = await rejectApplication(id.data, request.user.id, parsed.data.reason);
   response.status(200).json({ data: result });
 }

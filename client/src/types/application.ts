@@ -1,4 +1,4 @@
-export type ApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type ApplicationStatus = 'PENDING' | 'REVISION' | 'APPROVED' | 'REJECTED';
 
 export interface ApprovedApplication {
   readonly id: string;

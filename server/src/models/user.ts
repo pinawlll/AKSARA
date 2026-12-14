@@ -1,7 +1,7 @@
-export const USER_ROLES = ['STUDENT', 'KAPRODI'] as const;
+export const USER_ROLES = ['STUDENT', 'KAPRODI', 'LECTURER'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
-/** Representasi pengguna yang aman dikirim ke klien (tanpa hash). */
+/** Identitas pengguna yang aman dikirim ke klien (tanpa hash dan data sensitif). */
 export interface PublicUser {
   readonly id: string;
   readonly identifier: string;
@@ -9,15 +9,20 @@ export interface PublicUser {
   readonly role: UserRole;
 }
 
-/** Baris pengguna tanpa password, dipakai untuk autentikasi token. */
-export type UserRecord = PublicUser;
-
-/** Baris pengguna lengkap; hash hanya boleh hidup di server. */
-export interface UserWithPassword extends UserRecord {
+/** Baris pengguna lengkap; hash, isActive, dan tokenVersion hanya boleh hidup di server. */
+export interface UserWithPassword extends PublicUser {
   readonly passwordHash: string;
+  readonly isActive: boolean;
+  readonly tokenVersion: number;
 }
 
-export function toPublicUser(user: UserRecord): PublicUser {
+/** Payload hasil verifikasi token (dengan cek versi sudah dilakukan oleh caller). */
+export interface TokenPayload {
+  readonly userId: string;
+  readonly tokenVersion: number;
+}
+
+export function toPublicUser(user: PublicUser): PublicUser {
   return {
     id: user.id,
     identifier: user.identifier,

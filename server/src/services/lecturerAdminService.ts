@@ -2,6 +2,7 @@ import { ApiError } from '../errors/ApiError.js';
 import type { LecturerQuota } from '../models/lecturer.js';
 import {
   deleteEmptyLecturerSlots,
+  deleteLecturer as deleteLecturerRepo,
   findLecturerCapacitySnapshot,
   findLecturerQuota,
   insertLecturer,
@@ -20,6 +21,12 @@ export interface CreateLecturerInput {
 export interface UpdateLecturerInput {
   readonly lecturerCode?: string | undefined;
   readonly name?: string | undefined;
+  readonly expertise?: string[] | undefined;
+  readonly bio?: string | null | undefined;
+}
+
+export interface DeleteLecturerResult {
+  readonly success: boolean;
 }
 
 function isLecturerCodeConflict(error: unknown): boolean {
@@ -56,9 +63,20 @@ export async function updateLecturer(
   lecturerId: string,
   input: UpdateLecturerInput,
 ): Promise<LecturerQuota | null> {
+  const normalizedExpertise =
+    input.expertise !== undefined
+      ? [...new Set(input.expertise.map((item) => item.trim()).filter(Boolean))]
+      : undefined;
   return mapLecturerCodeConflict(() =>
     withTransaction((client) =>
-      updateLecturerRecord(client, lecturerId, input.lecturerCode, input.name),
+      updateLecturerRecord(
+        client,
+        lecturerId,
+        input.lecturerCode,
+        input.name,
+        normalizedExpertise,
+        input.bio,
+      ),
     ),
   );
 }
@@ -105,4 +123,8 @@ export async function setLecturerCapacity(
     }
     return lecturer;
   });
+}
+
+export async function deleteLecturer(lecturerId: string): Promise<boolean> {
+  return withTransaction((client) => deleteLecturerRepo(client, lecturerId));
 }

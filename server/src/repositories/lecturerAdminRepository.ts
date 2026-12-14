@@ -8,6 +8,8 @@ interface LecturerQuotaRow {
   name: string;
   capacity: number;
   allocated: number;
+  expertise: string[];
+  bio: string | null;
 }
 
 function toLecturerQuota(row: LecturerQuotaRow): LecturerQuota {
@@ -18,6 +20,8 @@ function toLecturerQuota(row: LecturerQuotaRow): LecturerQuota {
     capacity: row.capacity,
     allocated: row.allocated,
     remaining: row.capacity - row.allocated,
+    expertise: row.expertise,
+    bio: row.bio,
   };
 }
 
@@ -43,6 +47,11 @@ export async function insertLecturer(
     throw new Error('Lecturer insert did not return an id.');
   }
 
+  await client.query(
+    'insert into lecturer_profiles (lecturer_id) values ($1) on conflict (lecturer_id) do nothing',
+    [lecturerId],
+  );
+
   if (capacity > 0) {
     await client.query(
       `insert into lecturer_slots (lecturer_id, slot_no)
@@ -63,6 +72,8 @@ export async function updateLecturer(
   lecturerId: string,
   lecturerCode: string | undefined,
   name: string | undefined,
+  expertise: string[] | undefined,
+  bio: string | null | undefined,
 ): Promise<LecturerQuota | null> {
   const updated = await client.query<{ id: string }>(
     `update lecturers
@@ -75,6 +86,17 @@ export async function updateLecturer(
   if (!updated.rows[0]) {
     return null;
   }
+
+  if (expertise !== undefined || bio !== undefined) {
+    await client.query(
+      `update lecturer_profiles
+         set expertise = coalesce($2, expertise),
+             bio = coalesce($3, bio)
+         where lecturer_id = $1`,
+      [lecturerId, expertise ?? null, bio ?? null],
+    );
+  }
+
   return findLecturerQuota(client, lecturerId);
 }
 
@@ -88,8 +110,11 @@ export async function findLecturerQuota(
        l.lecturer_code,
        l.name,
        coalesce(slot_counts.capacity, 0)::integer as capacity,
-       coalesce(allocation_counts.allocated, 0)::integer as allocated
+       coalesce(allocation_counts.allocated, 0)::integer as allocated,
+       coalesce(p.expertise, '{}'::text[])::text[] as expertise,
+       p.bio
      from lecturers l
+     left join lecturer_profiles p on p.lecturer_id = l.id
      left join (
        select lecturer_id, count(*)::integer as capacity
        from lecturer_slots
@@ -180,4 +205,22 @@ export async function deleteEmptyLecturerSlots(
     [lecturerId, slotNumbers],
   );
   return deleted.rowCount ?? 0;
+}
+
+export async function deleteLecturer(
+  client: PoolClient,
+  lecturerId: string,
+): Promise<boolean> {
+  // Hapus allocations dulu karena FK ke lecturer_id
+  // Hapus lecturer_slots karena FK ke lecturer_id
+  // Hapus lecturer_profile karena FK ke lecturer_id
+  // Baru hapus lecturer
+  await client.query('delete from allocations where lecturer_id = $1', [lecturerId]);
+  await client.query('delete from lecturer_slots where lecturer_id = $1', [lecturerId]);
+  await client.query('delete from lecturer_profiles where lecturer_id = $1', [lecturerId]);
+  const result = await client.query<{ id: string }>(
+    'delete from lecturers where id = $1 returning id',
+    [lecturerId],
+  );
+  return (result.rowCount ?? 0) > 0;
 }

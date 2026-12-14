@@ -1,5 +1,7 @@
 import type { Client } from 'pg';
+import bcrypt from 'bcrypt';
 import request from 'supertest';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '../../src/app.js';
@@ -278,5 +280,130 @@ describe('lecturer administration conflicts and authorization', () => {
     );
     expect([6, 8]).toContain(final.rows[0]?.capacity);
     expect(final.rows[0]?.max_slot_no).toBe(final.rows[0]?.capacity);
+  });
+});
+
+describe('profil dan pencarian dosen (T41)', () => {
+  it('menyediakan filter pencarian dan keahlian dengan pagination tervalidasi', async () => {
+    const all = await fetchLecturers(kaprodiToken);
+    expect(all.status).toBe(200);
+    expect(all.body.meta).toMatchObject({ page: 1, limit: 20, total: 3, totalPages: 1 });
+    expect(all.body.data).toHaveLength(3);
+
+    const search = await request(app)
+      .get('/api/v1/lecturers?search=Jaringan')
+      .set(bearer(kaprodiToken));
+    expect(search.status).toBe(200);
+    expect(search.body.data.map((l: LecturerQuota) => l.lecturerCode)).toEqual(['DSN-B']);
+
+    const expertise = await request(app)
+      .get('/api/v1/lecturers?expertise=Kecerdasan Buatan')
+      .set(bearer(kaprodiToken));
+    expect(expertise.status).toBe(200);
+    expect(expertise.body.data.map((l: LecturerQuota) => l.lecturerCode)).toEqual(['DSN-C']);
+
+    const page = await request(app)
+      .get('/api/v1/lecturers?limit=1&page=2')
+      .set(bearer(studentToken));
+    expect(page.status).toBe(200);
+    expect(page.body.data).toHaveLength(1);
+    expect(page.body.data[0].lecturerCode).toBe('DSN-B');
+    expect(page.body.meta).toMatchObject({ page: 2, limit: 1, total: 3, totalPages: 3 });
+  });
+
+  it('menolak parameter pagination di luar rentang', async () => {
+    const pageZero = await request(app).get('/api/v1/lecturers?page=0').set(bearer(studentToken));
+    expect(pageZero.status).toBe(400);
+    expect(pageZero.body.error?.code).toBe('VALIDATION_ERROR');
+
+    const limitTooLarge = await request(app)
+      .get('/api/v1/lecturers?limit=101')
+      .set(bearer(studentToken));
+    expect(limitTooLarge.status).toBe(400);
+    expect(limitTooLarge.body.error?.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('memperbarui profil dosen oleh Kaprodi dan menyimpannya ke database', async () => {
+    const updated = await request(app)
+      .patch(`/api/v1/lecturers/${demoData.lecturers.c.id}`)
+      .set(bearer(kaprodiToken))
+      .send({
+        expertise: ['  Data Mining  ', 'Data Mining', 'Machine Learning'],
+        bio: 'Dosen pembimbing kecerdasan buatan.',
+      });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.data).toMatchObject({
+      lecturerCode: 'DSN-C',
+      expertise: ['Data Mining', 'Machine Learning'],
+      bio: 'Dosen pembimbing kecerdasan buatan.',
+    });
+
+    const stored = await client.query<{ expertise: string[]; bio: string | null }>(
+      'select expertise, bio from lecturer_profiles where lecturer_id = $1',
+      [demoData.lecturers.c.id],
+    );
+    expect(stored.rows[0]).toEqual({
+      expertise: ['Data Mining', 'Machine Learning'],
+      bio: 'Dosen pembimbing kecerdasan buatan.',
+    });
+
+    const search = await request(app)
+      .get('/api/v1/lecturers?expertise=Data Mining')
+      .set(bearer(studentToken));
+    expect(search.body.data.map((l: LecturerQuota) => l.lecturerCode)).toEqual(['DSN-C']);
+  });
+
+  it('membatasi akun Dosen hanya pada profil dosen miliknya sendiri', async () => {
+    const ownLecturerCode = `DSN-T41-${randomUUID().slice(0, 8)}`;
+    const ownLecturerId = randomUUID();
+    const lecturerUserId = randomUUID();
+    const lecturerIdentifier = `dosen-t41-${randomUUID()}`;
+    const lecturerPassword = 'DosenT41#12345';
+
+    try {
+      await client.query(
+        `insert into lecturers (id, lecturer_code, name) values ($1, $2, 'Dosen T41')`,
+        [ownLecturerId, ownLecturerCode],
+      );
+      await client.query(
+        `insert into lecturer_profiles (lecturer_id, expertise, bio)
+         values ($1, ARRAY['Rekayasa Perangkat Lunak'], 'Profil dosen T41.')`,
+        [ownLecturerId],
+      );
+      await client.query(
+        `insert into users (id, identifier, name, password_hash, role)
+         values ($1, $2, 'Dosen T41', $3, 'LECTURER')`,
+        [lecturerUserId, lecturerIdentifier, await bcrypt.hash(lecturerPassword, 12)],
+      );
+      await client.query(`insert into lecturer_accounts (user_id, lecturer_id) values ($1, $2)`, [
+        lecturerUserId,
+        ownLecturerId,
+      ]);
+
+      const token = (await login(lecturerIdentifier, lecturerPassword)).accessToken;
+      const own = await request(app).get('/api/v1/lecturers').set(bearer(token));
+      expect(own.status).toBe(200);
+      expect(own.body.data.map((l: LecturerQuota) => l.lecturerCode)).toEqual([ownLecturerCode]);
+      expect(own.body.meta.total).toBe(1);
+
+      const searchOther = await request(app)
+        .get('/api/v1/lecturers?search=DSN-A')
+        .set(bearer(token));
+      expect(searchOther.status).toBe(200);
+      expect(searchOther.body.data).toEqual([]);
+
+      const studentList = await fetchLecturers(studentToken);
+      expect(studentList.body.data.map((l: LecturerQuota) => l.lecturerCode)).toContain('DSN-A');
+      expect(studentList.body.data.map((l: LecturerQuota) => l.lecturerCode)).toContain(
+        ownLecturerCode,
+      );
+    } finally {
+      await client.query(`delete from lecturer_accounts where user_id = $1`, [lecturerUserId]);
+      await client.query(`delete from lecturer_profiles where lecturer_id = $1`, [ownLecturerId]);
+      await client.query(`delete from lecturer_slots where lecturer_id = $1`, [ownLecturerId]);
+      await client.query(`delete from users where id = $1`, [lecturerUserId]);
+      await client.query(`delete from lecturers where id = $1`, [ownLecturerId]);
+    }
   });
 });

@@ -30,8 +30,16 @@ const KAPRODI: AuthUser = {
   role: 'KAPRODI',
 };
 
+const LECTURER: AuthUser = {
+  id: '33333333-3333-4333-8333-333333333333',
+  identifier: 'dospem',
+  name: 'Dosen Demo',
+  role: 'LECTURER',
+};
+
 const STUDENT_TOKEN = 'token-mahasiswa';
 const KAPRODI_TOKEN = 'token-kaprodi';
+const LECTURER_TOKEN = 'token-dosen';
 
 const ACCOUNTS: readonly Account[] = [
   {
@@ -45,6 +53,12 @@ const ACCOUNTS: readonly Account[] = [
     password: 'Kaprodi#2026',
     user: KAPRODI,
     token: KAPRODI_TOKEN,
+  },
+  {
+    identifier: LECTURER.identifier,
+    password: 'DemoDosen#2026',
+    user: LECTURER,
+    token: LECTURER_TOKEN,
   },
 ];
 
@@ -73,7 +87,7 @@ function createFetchMock(): FetchMock {
 
       if (account === undefined) {
         return jsonResponse(401, {
-          error: { code: 'INVALID_CREDENTIALS', message: 'Identifier atau password salah.' },
+          error: { code: 'INVALID_CREDENTIALS', message: 'ID pengguna atau kata sandi salah.' },
         });
       }
 
@@ -101,8 +115,8 @@ function renderApp(initialEntries: readonly string[]) {
 
 async function loginAs(identifier: string, password: string): Promise<void> {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText('Identifier'), identifier);
-  await user.type(screen.getByLabelText('Password'), password);
+  await user.type(screen.getByLabelText('ID Pengguna'), identifier);
+  await user.type(screen.getByLabelText('Kata sandi'), password);
   await user.click(screen.getByRole('button', { name: 'Masuk' }));
 }
 
@@ -156,13 +170,24 @@ describe('login dua peran', () => {
     expectNoBrowserStorage();
   });
 
+  it('Dosen Pembimbing berhasil masuk dan melihat dashboard Dosen', async () => {
+    const { router } = renderApp(['/login']);
+
+    await loginAs(LECTURER.identifier, 'DemoDosen#2026');
+
+    expect(await screen.findByRole('heading', { name: 'Dashboard Dosen Pembimbing' })).toBeTruthy();
+    expect(screen.getByText(/dosen pembimbing · dospem/i)).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/dosen');
+    expectNoBrowserStorage();
+  });
+
   it('menampilkan error generic dan tetap di halaman login saat password salah', async () => {
     renderApp(['/login']);
 
     await loginAs(STUDENT.identifier, 'PasswordSalah#1');
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Identifier atau password salah.');
+    expect(alert.textContent).toContain('ID pengguna atau kata sandi salah.');
     expect(screen.getByRole('heading', { name: 'Masuk ke Aksara' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Masuk' }) as HTMLButtonElement).disabled).toBe(
       false,
@@ -185,8 +210,8 @@ describe('login dua peran', () => {
     renderApp(['/login']);
 
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Identifier'), STUDENT.identifier);
-    await user.type(screen.getByLabelText('Password'), 'Mahasiswa#2026');
+    await user.type(screen.getByLabelText('ID Pengguna'), STUDENT.identifier);
+    await user.type(screen.getByLabelText('Kata sandi'), 'Mahasiswa#2026');
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
 
     const pending = await screen.findByRole('button', { name: 'Memproses…' });
@@ -232,6 +257,19 @@ describe('pemisahan peran', () => {
 
     expect(await screen.findByRole('heading', { name: 'Dashboard Kaprodi' })).toBeTruthy();
     await waitFor(() => expect(router.state.location.pathname).toBe('/kaprodi'));
+  });
+
+  it('Dosen tidak dapat membuka dashboard Kaprodi atau mahasiswa', async () => {
+    const { router } = renderApp(['/login']);
+
+    await loginAs(LECTURER.identifier, 'DemoDosen#2026');
+    await screen.findByRole('heading', { name: 'Dashboard Dosen Pembimbing' });
+
+    await router.navigate('/kaprodi');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dosen'));
+
+    await router.navigate('/mahasiswa');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dosen'));
   });
 });
 

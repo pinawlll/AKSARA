@@ -3,7 +3,7 @@
 **Proyek:** Aksara — Sistem Informasi Pengelolaan Kuota dan Bimbingan Tugas Akhir Berbasis Web  
 **Tagline:** Awali Karya, Wujudkan Gelar.  
 **Tema 5:** Kuota & Bimbingan Tugas Akhir (Thesis Guidance System)  
-**Status:** Baseline perencanaan, belum diimplementasikan
+**Status:** MVP T01–T36 selesai; kebijakan ekspansi disetujui pada gate T37, tetapi implementasi T38–T57 belum dimulai dan menunggu konfirmasi pemilik proyek.
 
 ## 1. Tujuan dan konteks
 
@@ -17,7 +17,7 @@ Acuan tugas: *Final Project*, slide 2–4, 9–12; *OpenCode – Praktikum Terst
 |---|---|---|
 | Mahasiswa | Melihat dosen dan ketersediaan, mengajukan judul/proposal, memilih dosen, memantau status | Hanya data pengajuan dan alokasi sendiri; tidak boleh mengubah kuota atau menyetujui pengajuan |
 | Kaprodi | Mengelola data dosen dan kuota, memeriksa pengajuan, menyetujui/menolak, memantau alokasi | Akses administrasi pengajuan dan kuota pada lingkup aplikasi |
-| Dosen pembimbing | Entitas yang memiliki kuota dan menerima alokasi mahasiswa | Bukan akun pengguna pada MVP; tidak memiliki dashboard tersendiri |
+| Dosen pembimbing | Memiliki profil/bidang keahlian, menerima alokasi, mengelola bimbingan dan progres | Akun role `LECTURER` hanya melihat mahasiswa bimbingannya; perluasan menunggu T37 |
 
 ## 3. Ruang lingkup MVP
 
@@ -28,7 +28,7 @@ Acuan tugas: *Final Project*, slide 2–4, 9–12; *OpenCode – Praktikum Terst
 - Pengaturan kapasitas dosen, pemantauan daftar mahasiswa teralokasi, riwayat pengajuan dan jejak keputusan dasar.
 - Pengujian integritas kuota, rollback, akses dan concurrency.
 
-Di luar MVP: unggah berkas proposal, jadwal pertemuan, chat, log konsultasi rutin, dua dosen pembimbing per mahasiswa, pergantian/pembatalan alokasi yang telah disetujui, integrasi SIAKAD, notifikasi eksternal, registrasi publik dan multi-program studi. Fitur tersebut tidak diwajibkan secara eksplisit pada PPT; jangan menambahkannya tanpa persetujuan pemilik proyek. Akun demo dibuat melalui seed atau mekanisme administratif lokal.
+MVP telah selesai menurut TASKS T01–T36. Fitur ekspansi yang kini diminta pemilik proyek dicatat pada Bagian 10; kebijakan gate T37 sudah disetujui, tetapi implementasi tetap menunggu konfirmasi eksplisit sebelum T38. Chat, integrasi SIAKAD, notifikasi eksternal, registrasi publik, multi-program studi, dan fitur lain yang tidak tercantum pada Bagian 10 tetap di luar cakupan. Akun demo dibuat melalui seed; tidak ada registrasi publik.
 
 ## 4. Functional Requirements
 
@@ -119,4 +119,57 @@ Pengujian harus menembak API secara concurrent, bukan tiga klik berurutan pada b
 - Demo end-to-end kedua peran dan demo khusus 30% Hard Problem dengan hasil request serta query database sebelum/sesudah.
 - Human review atas keamanan, arsitektur, mekanisme constraint, hasil concurrency/rollback, serta kesiapan presentasi.
 
-**Ketentuan perubahan:** keputusan desain MVP di atas boleh disesuaikan hanya setelah pemilik proyek menyetujui perubahan; seluruh dokumen terdampak dan tes harus diperbarui bersama. Batas kuota absolut dan syarat wajib dosen tidak boleh dilemahkan.
+**Ketentuan perubahan:** scope dan kebijakan ekspansi Bagian 10 disetujui pada gate T37; persetujuan itu belum mengizinkan implementasi. Minta konfirmasi eksplisit sebelum mulai T38. Setelah itu, perbarui dokumen/API/migration/tes/traceability terkait bersama. Batas kuota absolut dosen, isolasi data per role, integritas ACID, dan syarat wajib dosen tidak boleh dilemahkan.
+
+## 10. Ekspansi fitur disetujui (belum diimplementasikan)
+
+FR-01–FR-13 tetap menjadi kebutuhan MVP yang telah dipenuhi. Requirement berikut menambah fungsi tanpa menggantikan perilaku MVP; status proposal ini bukan klaim implementasi.
+
+### Audit cakupan yang sudah ada (berdasarkan source dan test)
+
+| Kapabilitas | Sudah tersedia pada MVP | Tambahan yang direncanakan (bukan duplikasi) |
+|---|---|---|
+| Auth/role | Login/logout, JWT, RBAC Mahasiswa dan Kaprodi | Role Dosen, profil, ganti password, admin akun Mahasiswa |
+| Pengajuan | Submit teks, status PENDING/APPROVED/REJECTED, alasan penolakan, riwayat dasar | PDF, versioning, revisi, timeline penuh dan notifikasi |
+| Dosen/kuota | Direktori nama/kode, CRUD Kaprodi, kuota berbasis slot dan alokasi | profil/keahlian dan pencarian; tidak mengganti query/invariant kuota |
+| Kaprodi review | Detail/list, filter status dan pagination API, approve/reject, daftar alokasi serta ringkasan dasar | statistik terdefinisi, pencarian multi-field, filter periode, detail/revisi |
+| Audit/riwayat | Metadata keputusan approve/reject | Audit append-only untuk seluruh aksi sensitif; metadata keputusan lama bukan audit log lengkap |
+| Tidak ada pada MVP | Profil mahasiswa, upload dokumen, revisi, notifikasi, periode, surat, akun Mahasiswa admin, export, role/dashboard Dosen, jadwal/logbook, BAB I–V, readiness, reassignment | Dibuat sebagai domain/flow baru hanya setelah gate T37 |
+
+| ID | Kebutuhan tambahan | Kriteria penerimaan yang diusulkan |
+|---|---|---|
+| FR-14 | Profil Mahasiswa | Mahasiswa dapat mengubah nama; NIM/identifier dan role immutable; tidak menambah PII lain tanpa kebutuhan disetujui. Kaprodi melihat profil sesuai kewenangan; perubahan tervalidasi dan tercatat. |
+| FR-15 | Kata sandi | Pengguna terautentikasi mengganti kata sandi dengan verifikasi kata sandi lama; hash tidak pernah dikirim/log; token lama ditangani sesuai kebijakan revokasi yang disetujui. |
+| FR-16 | Profil dosen, keahlian, pencarian | Kaprodi mengelola profil/keahlian; Mahasiswa mencari/filter dosen dari data backend; kuota yang tampil tetap berasal dari query database aktual. |
+| FR-17 | Proposal PDF | Mahasiswa mengunggah PDF maksimal 10 MB melalui endpoint terotorisasi; berkas tervalidasi, disimpan privat, dan metadata/pemilik/hash/version tercatat. Storage lokal privat di luar web root melalui adapter telah dipilih. |
+| FR-18 | Revisi dan riwayat pengajuan | Kaprodi atau Dosen dapat meminta revisi dengan catatan; Mahasiswa mengirim versi baru; setiap versi, transisi status, aktor, waktu, dan alasan tetap dapat dilihat. Status final APPROVED/REJECTED tidak dapat diedit melalui jalur revisi biasa. |
+| FR-19 | Tracking dan notifikasi | Mahasiswa melihat timeline status serta notifikasi in-app saja untuk pengajuan, revisi, keputusan, dan peristiwa bimbingan yang relevan; status baca tersimpan per pengguna. Kanal eksternal tidak termasuk versi awal. |
+| FR-20 | Surat penetapan pembimbing | Mahasiswa yang sudah memiliki alokasi ter-commit dapat mengunduh surat PDF; dokumen hanya dapat diakses pihak berwenang dan mencerminkan data penetapan yang tersimpan. |
+| FR-21 | Dashboard statistik Kaprodi | Statistik memakai query server yang teruji, filter periode yang sah, dan definisi hitungan yang sama dengan data detail. |
+| FR-22 | Detail, pencarian, dan filter Kaprodi | Kaprodi mencari/filter mahasiswa, pengajuan, dosen, alokasi, status, dan periode dengan validasi, pagination, serta otorisasi backend. Detail/revisi menggunakan API, bukan data mock. |
+| FR-23 | Manajemen periode akademik | Hanya satu periode aktif; pengajuan baru hanya pada periode aktif. Pengajuan lama dibackfill ke periode `LEGACY` tanpa mengubah timestamp/status; pengajuan terbuka tetap dapat direview setelah periode ditutup. Periode tidak mereset kuota atau menutup/melepas alokasi. |
+| FR-24 | Akun Mahasiswa | Kaprodi membuat/memperbarui/menonaktifkan akun Mahasiswa; akun dan data riwayat tidak dihapus secara cascade; tidak membuka registrasi publik. |
+| FR-25 | Export PDF dan Excel | Kaprodi mengekspor laporan sesuai filter dan otorisasi; ekspor memiliki batas data, penanganan formula berbahaya, serta tidak membocorkan hash, token, atau data di luar kewenangan. |
+| FR-26 | Audit log | Aksi sensitif mencatat aktor, aksi, resource, waktu, request/correlation ID, dan perubahan yang aman; event tidak dapat diedit oleh role runtime dan tidak menyimpan kredensial/konten dokumen. |
+| FR-27 | Pengalihan dosen pembimbing | Kaprodi mengalihkan alokasi dengan alasan wajib tanpa consent wajib; pihak terdampak menerima notifikasi. Target harus memiliki slot; jika penuh transaksi gagal tanpa mengubah alokasi lama. Perubahan dosen dan slot atomik, riwayat lama tersedia, audit tercatat, dan kuota global tetap valid saat request bersamaan. |
+| FR-28 | Dashboard Dosen | Role `LECTURER` melihat hanya daftar mahasiswa bimbingannya yang aktif beserta status dan progres; akses langsung ke data di luar alokasi ditolak backend. |
+| FR-29 | Jadwal, logbook, dan riwayat bimbingan | Dosen/Mahasiswa melihat dan mengelola jadwal sesuai kewenangan; setiap sesi memiliki waktu, status, catatan, aktor, dan riwayat yang dapat diaudit. |
+| FR-30 | Catatan dan dokumen revisi | Dosen mencatat umpan balik serta mengunggah/mengunduh versi dokumen revisi privat; akses dibatasi pada Mahasiswa terkait dan dosen pembimbing aktif/Kaprodi berwenang. |
+| FR-31 | Progres BAB I–V | Dosen memperbarui progres tiap bab; Mahasiswa melihat progresnya sendiri; perubahan memiliki waktu/aktor dan tidak mengubah status persetujuan secara implisit. |
+| FR-32 | Kesiapan Sempro dan sidang | Dosen memberi rekomendasi kesiapan; Kaprodi membuat keputusan final dengan checklist terpisah untuk Sempro dan sidang yang dikelola Kaprodi. Keputusan tercatat, dapat ditinjau, dan tidak otomatis menyatakan kelulusan. |
+| FR-33 | Riwayat bimbingan | Mahasiswa, Dosen terkait, dan Kaprodi berwenang dapat melihat riwayat lengkap sesuai cakupan akses; record historis tidak hilang saat dosen dialihkan atau akun dinonaktifkan. |
+
+### Keputusan yang disetujui pada gate T37
+
+Pemilik proyek menyetujui kebijakan berikut pada review T37. Persetujuan ini menuntaskan perencanaan/gate T37 saja; implementasi fitur T38–T57 belum dimulai dan tetap memerlukan konfirmasi terpisah.
+
+1. Kuota dosen tetap global untuk seluruh bimbingan aktif dan tidak direset oleh periode akademik. Slot hanya dilepas setelah Kaprodi menutup assignment secara formal setelah sidang final atau termination/withdrawal dengan alasan; history dipertahankan dan pelepasan slot berlangsung atomik.
+2. Hanya ada satu periode aktif. Pengajuan baru hanya dapat dibuat pada periode aktif. Pengajuan lama dibackfill ke `LEGACY` tanpa mengubah timestamp/status; pengajuan terbuka tetap dapat direview setelah periode ditutup. Periode tutup tidak menutup atau melepas alokasi.
+3. Profil Mahasiswa minimal: nama dapat diedit Mahasiswa; NIM/identifier dan role immutable; jangan menambah PII lain tanpa kebutuhan yang disetujui.
+4. PDF: storage lokal privat di luar web root melalui adapter, maksimum 10 MB, tidak ada auto-delete, retensi mengikuti arsip akademik dan backup privat. Pemindaian malware wajib sebelum deployment publik.
+5. Notifikasi versi awal hanya in-app; tidak ada email/SMS/notifikasi eksternal.
+6. Satu akun per profil Dosen. Kaprodi membuat akun; password sementara sekali pakai wajib diganti saat login pertama. Penonaktifan tidak menghapus histori.
+7. Dosen dan Kaprodi dapat meminta revisi dengan catatan; Mahasiswa mengirim versi baru. Dosen memberi rekomendasi kesiapan; Kaprodi membuat keputusan final memakai checklist Sempro dan sidang yang terpisah dan dikelola Kaprodi.
+8. Kaprodi dapat mengalihkan Dosen dengan alasan wajib tanpa consent wajib; semua pihak terdampak diberi notifikasi. Dosen target harus memiliki slot; jika penuh transaksi batal dan allocation lama tidak berubah.
+
+Keputusan ini harus diterapkan melalui migration additive dan tes setelah pengguna memberi konfirmasi untuk memulai T38. Batas kuota absolut, ACID, role/ownership, dan constraint database tetap tidak boleh dilemahkan.

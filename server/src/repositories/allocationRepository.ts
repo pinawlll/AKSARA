@@ -1,7 +1,7 @@
 import { pool } from '../db/pool.js';
 import type { AllocationListItem, AllocationListPage } from '../models/allocation.js';
 
-interface AllocationRow extends Omit<AllocationListItem, 'approvedAt'> {
+export interface AllocationRow extends Omit<AllocationListItem, 'approvedAt'> {
   approvedAt: Date;
 }
 
@@ -52,4 +52,12 @@ export async function listAllocations(filters: AllocationListFilters): Promise<A
       totalPages: Math.ceil(total / filters.limit),
     },
   };
+}
+
+export async function findAllocationById(allocationId: string): Promise<AllocationRow | null> {
+  const result = await pool.query<AllocationRow>(
+    `select * from (${ALLOCATION_ROWS_QUERY}) allocation_rows where allocation_rows.id = $1`,
+    [allocationId],
+  );
+  return result.rows[0] ?? null;
 }

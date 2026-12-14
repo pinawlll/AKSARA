@@ -28,16 +28,23 @@ export interface SubmitApplicationInput {
 
 export async function insertOpenApplication(
   input: SubmitApplicationInput,
-): Promise<SubmittedApplication> {
-  const result = await pool.query<SubmittedApplicationRow>(
-    `insert into applications (student_id, lecturer_id, title, proposal_summary)
-     values ($1, $2, $3, $4)
+  client?: PoolClient,
+): Promise<SubmittedApplication | null> {
+  const db = client ?? pool;
+  // Pengajuan baru hanya dapat dibuat pada periode AKTIF (FR-23/keputusan T37).
+  // Subquery pada INSERT memvalidasi dan mengaitkan periode dalam satu
+  // statement sehingga tidak ada celah antara cek dan penulisan.
+  const result = await db.query<SubmittedApplicationRow>(
+    `insert into applications (student_id, lecturer_id, title, proposal_summary, period_id)
+     select $1, $2, $3, $4, p.id
+       from academic_periods p
+      where p.status = 'ACTIVE'
      returning id, student_id, lecturer_id, title, proposal_summary, created_at`,
     [input.studentId, input.lecturerId, input.title, input.proposalSummary],
   );
   const row = result.rows[0];
   if (!row) {
-    throw new Error('Application insert did not return a row.');
+    return null;
   }
 
   return {
@@ -53,7 +60,9 @@ export async function insertOpenApplication(
 
 export interface ApplicationListFilters {
   readonly studentId?: string | undefined;
+  readonly lecturerId?: string | undefined;
   readonly status?: ApplicationStatus | undefined;
+  readonly search?: string | undefined;
   readonly page: number;
   readonly limit: number;
 }
@@ -88,6 +97,10 @@ const APPLICATION_ROWS_QUERY = `
     case
       when a.decision = 'REJECTED' then 'REJECTED'
       when al.id is not null then 'APPROVED'
+      when exists (
+        select 1 from revision_requests rr
+        where rr.application_id = a.id and rr.status = 'PENDING'
+      ) then 'REVISION'
       else 'PENDING'
     end as status,
     a.rejection_reason as "rejectionReason",
@@ -117,9 +130,19 @@ export async function listApplications(
     parameters.push(filters.studentId);
     conditions.push(`application_rows."studentId" = $${parameters.length}`);
   }
+  if (filters.lecturerId !== undefined) {
+    parameters.push(filters.lecturerId);
+    conditions.push(`application_rows."lecturerId" = $${parameters.length}`);
+  }
   if (filters.status !== undefined) {
     parameters.push(filters.status);
     conditions.push(`application_rows.status = $${parameters.length}`);
+  }
+  if (filters.search !== undefined && filters.search.trim() !== '') {
+    parameters.push(`%${filters.search.trim()}%`);
+    conditions.push(
+      `(application_rows.title ILIKE $${parameters.length} OR application_rows."studentName" ILIKE $${parameters.length})`,
+    );
   }
 
   const whereClause = conditions.length > 0 ? `where ${conditions.join(' and ')}` : '';

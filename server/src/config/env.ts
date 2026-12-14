@@ -20,6 +20,8 @@ const envSchema = z.object({
   JWT_ISSUER: z.string().min(1).default('aksara'),
   JWT_AUDIENCE: z.string().min(1).default('aksara-web'),
   JWT_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  // Path direktori privat untuk penyimpanan dokumen. Harus di luar public web root.
+  STORAGE_PATH: z.string().default('document'),
 });
 
 const parsed = envSchema.safeParse(process.env);

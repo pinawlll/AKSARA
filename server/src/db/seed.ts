@@ -15,11 +15,18 @@ export const demoData = {
   passwords: {
     kaprodi: 'Kaprodi#2026',
     student: 'Mahasiswa#2026',
+    dosen: 'DemoDosen#2026',
   },
   kaprodi: {
     id: '00000000-0000-4000-8000-000000000001',
     identifier: 'kaprodi',
     name: 'Ratna Kusumawardhani',
+  },
+  dospem: {
+    id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    identifier: 'dospem',
+    name: 'Dr. Demo Dosen Pembimbing',
+    lecturerId: '00000000-0000-4000-8000-000000001001',
   },
   allocatedStudents: [
     { id: '00000000-0000-4000-8000-000000000101', identifier: '2210001', name: 'Alya Prameswari' },
@@ -38,18 +45,24 @@ export const demoData = {
       lecturerCode: 'DSN-A',
       name: 'Dr. Anindita Larasati, M.Kom.',
       capacity: 5,
+      expertise: ['Rekayasa Perangkat Lunak', 'Interaksi Manusia dan Komputer'],
+      bio: 'Meneliti rekayasa perangkat lunak dan interaksi manusia-komputer.',
     },
     b: {
       id: '00000000-0000-4000-8000-000000001002',
       lecturerCode: 'DSN-B',
       name: 'Budi Santoso, M.T.',
       capacity: 3,
+      expertise: ['Jaringan Komputer', 'Keamanan Informasi'],
+      bio: 'Fokus pada jaringan komputer dan keamanan informasi.',
     },
     c: {
       id: '00000000-0000-4000-8000-000000001003',
       lecturerCode: 'DSN-C',
       name: 'Citra Dewi, Ph.D.',
       capacity: 0,
+      expertise: ['Kecerdasan Buatan', 'Pengolahan Citra'],
+      bio: 'Meneliti kecerdasan buatan dan pengolahan citra digital.',
     },
   },
   approvedApplications: [
@@ -145,6 +158,7 @@ export async function seed(
 
   const passwordHashKaprodi = await bcrypt.hash(demoData.passwords.kaprodi, 12);
   const passwordHashStudent = await bcrypt.hash(demoData.passwords.student, 12);
+  const passwordHashDosen = await bcrypt.hash(demoData.passwords.dosen, 12);
 
   const client = new Client({
     connectionString,
@@ -167,33 +181,46 @@ export async function seed(
     try {
       if (options.reset === true) {
         await client.query(
-          'truncate table allocations, applications, lecturer_slots, lecturers, users',
+          'truncate table notifications, audit_events, documents, lecturer_accounts, allocations, applications, academic_periods, lecturer_slots, lecturer_profiles, lecturers, users, application_documents, revision_requests, application_events, sempro_sidang_verification, bimbingan_logbooks cascade',
+        );
+        // Insert LEGACY period (immutable; status CLOSED; dates nullable)
+        await client.query(
+          `insert into academic_periods (id, code, label, status)
+           values ('00000000-0000-4000-8000-000000000999', 'LEGACY', 'Periode sebelumnya, sebelum manajemen periode akademik resmi', 'CLOSED')
+           on conflict (id) do nothing`,
+        );
+        // Insert periode aktif demo
+        await client.query(
+          `insert into academic_periods (code, label, starts_on, ends_on, status)
+           values ('2026-GANJIL', 'Semester Ganjil 2026/2027', '2026-08-01', '2027-01-31', 'ACTIVE')
+           on conflict (code) do nothing`,
         );
       } else {
-        // Hapus hanya baris demo berdasarkan ID tetap, menjaga data lain.
-        const userIds = [demoData.kaprodi.id, ...allStudents.map((student) => student.id)];
-        const applicationIds = [
-          ...demoData.approvedApplications.map((application) => application.id),
-          ...demoData.pendingApplications.map((application) => application.id),
-        ];
-        const allocationIds = demoData.approvedApplications.map(
-          (application) => application.allocationId,
+        // Mode idempoten: pertahankan data non-demo dan hindari DELETE pada
+        // entitas yang terikat FK histori (on delete restrict).
+        // Insert LEGACY period (idempotent)
+        await client.query(
+          `insert into academic_periods (id, code, label, status)
+           values ('00000000-0000-4000-8000-000000000999', 'LEGACY', 'Periode sebelumnya, sebelum manajemen periode akademik resmi', 'CLOSED')
+           on conflict (id) do nothing`,
         );
-
-        await client.query('delete from allocations where id = any($1::uuid[])', [allocationIds]);
-        await client.query('delete from applications where id = any($1::uuid[])', [applicationIds]);
-        await client.query('delete from lecturer_slots where lecturer_id = any($1::uuid[])', [
-          allLecturers.map((lecturer) => lecturer.id),
-        ]);
-        await client.query('delete from lecturers where id = any($1::uuid[])', [
-          allLecturers.map((lecturer) => lecturer.id),
-        ]);
-        await client.query('delete from users where id = any($1::uuid[])', [userIds]);
+        // Insert periode aktif demo (idempotent)
+        await client.query(
+          `insert into academic_periods (code, label, starts_on, ends_on, status)
+           values ('2026-GANJIL', 'Semester Ganjil 2026/2027', '2026-08-01', '2027-01-31', 'ACTIVE')
+           on conflict (code) do nothing`,
+        );
       }
 
       await client.query(
-        `insert into users (id, identifier, name, password_hash, role)
-         values ($1, $2, $3, $4, 'KAPRODI')`,
+        `insert into users (id, identifier, name, password_hash, role, is_active)
+         values ($1, $2, $3, $4, 'KAPRODI', true)
+         on conflict (id) do update
+           set identifier = excluded.identifier,
+               name = excluded.name,
+               password_hash = excluded.password_hash,
+               is_active = true,
+               token_version = 0`,
         [
           demoData.kaprodi.id,
           demoData.kaprodi.identifier,
@@ -204,27 +231,63 @@ export async function seed(
 
       for (const student of allStudents) {
         await client.query(
-          `insert into users (id, identifier, name, password_hash, role)
-           values ($1, $2, $3, $4, 'STUDENT')`,
+          `insert into users (id, identifier, name, password_hash, role, is_active)
+           values ($1, $2, $3, $4, 'STUDENT', true)
+           on conflict (id) do update
+             set identifier = excluded.identifier,
+                 name = excluded.name,
+                 password_hash = excluded.password_hash,
+                 is_active = true,
+                 token_version = 0`,
           [student.id, student.identifier, student.name, passwordHashStudent],
         );
       }
 
+      // Insert dosen (dospem)
+      await client.query(
+        `insert into users (id, identifier, name, password_hash, role, is_active)
+         values ($1, $2, $3, $4, 'LECTURER', true)
+         on conflict (id) do update
+           set identifier = excluded.identifier,
+               name = excluded.name,
+               password_hash = excluded.password_hash,
+               is_active = true,
+               token_version = 0`,
+        [demoData.dospem.id, demoData.dospem.identifier, demoData.dospem.name, passwordHashDosen],
+      );
+
       let lecturerSlots = 0;
       for (const lecturer of allLecturers) {
-        await client.query(`insert into lecturers (id, lecturer_code, name) values ($1, $2, $3)`, [
-          lecturer.id,
-          lecturer.lecturerCode,
-          lecturer.name,
-        ]);
+        await client.query(
+          `insert into lecturers (id, lecturer_code, name) values ($1, $2, $3)` +
+            `on conflict (id) do update` +
+            `   set lecturer_code = excluded.lecturer_code,` +
+            `       name = excluded.name`,
+          [lecturer.id, lecturer.lecturerCode, lecturer.name],
+        );
+        await client.query(
+          `insert into lecturer_profiles (lecturer_id, expertise, bio)
+           values ($1, $2::text[], $3)
+           on conflict (lecturer_id) do nothing`,
+          [lecturer.id, lecturer.expertise, lecturer.bio],
+        );
         for (let slotNo = 1; slotNo <= lecturer.capacity; slotNo += 1) {
-          await client.query(`insert into lecturer_slots (lecturer_id, slot_no) values ($1, $2)`, [
-            lecturer.id,
-            slotNo,
-          ]);
+          await client.query(
+            `insert into lecturer_slots (lecturer_id, slot_no) values ($1, $2)
+             on conflict (lecturer_id, slot_no) do nothing`,
+            [lecturer.id, slotNo],
+          );
           lecturerSlots += 1;
         }
       }
+
+      // Insert dospem account setelah lecturer ada
+      await client.query(
+        `insert into lecturer_accounts (user_id, lecturer_id)
+         values ($1, $2)
+         on conflict (user_id) do nothing`,
+        [demoData.dospem.id, demoData.dospem.lecturerId],
+      );
 
       for (const application of demoData.approvedApplications) {
         const student = demoData.allocatedStudents[application.studentIndex];
@@ -234,7 +297,8 @@ export async function seed(
 
         await client.query(
           `insert into applications (id, student_id, lecturer_id, title, proposal_summary)
-           values ($1, $2, $3, $4, $5)`,
+           values ($1, $2, $3, $4, $5)
+           on conflict (id) do nothing`,
           [
             application.id,
             student.id,
@@ -246,7 +310,8 @@ export async function seed(
         await client.query(
           `insert into allocations
              (id, application_id, student_id, lecturer_id, slot_no, approved_by)
-           values ($1, $2, $3, $4, $5, $6)`,
+           values ($1, $2, $3, $4, $5, $6)
+           on conflict (id) do nothing`,
           [
             application.allocationId,
             application.id,
@@ -266,7 +331,8 @@ export async function seed(
 
         await client.query(
           `insert into applications (id, student_id, lecturer_id, title, proposal_summary)
-           values ($1, $2, $3, $4, $5)`,
+           values ($1, $2, $3, $4, $5)
+           on conflict (id) do nothing`,
           [
             application.id,
             student.id,
@@ -280,7 +346,7 @@ export async function seed(
       await client.query('commit');
 
       return {
-        users: 1 + allStudents.length,
+        users: 2 + allStudents.length,
         lecturers: allLecturers.length,
         lecturerSlots,
         applications: demoData.approvedApplications.length + demoData.pendingApplications.length,
